@@ -54,7 +54,7 @@
   .msg{ font-size:14px; font-weight:600; text-align:center; min-height:18px; }
   .msg.ok{ color:var(--green); } .msg.err{ color:var(--terra); }
   .note{ font-size:12.5px; color:var(--soft); line-height:1.45; }
-  .bd{ position:fixed; inset:0; background:rgba(20,16,12,.45); z-index:1000; display:none; align-items:center; justify-content:center; padding:14px; }
+  .bd{ position:fixed; inset:0; background:rgba(20,16,12,.45); z-index:1200; display:none; align-items:center; justify-content:center; padding:14px; }
   .bd.open{ display:flex; }
   .pop{ background:#fff; border-radius:18px; padding:20px; width:100%; max-width:380px; }
   .pop h3{ margin:0; text-align:center; font-size:19px; }
@@ -62,12 +62,19 @@
   #popQty{ font-size:30px; font-weight:700; text-align:center; }
   #camBox{ position:fixed; inset:0; background:#000; z-index:1100; display:none; }
   #camBox.open{ display:block; }
-  #cam{ width:100%; max-width:640px; margin:64px auto 0; }
+  #cam{ width:100%; max-width:640px; margin:64px auto 0; position:relative; }
+  #cam video{ width:100%; display:block; border-radius:8px; }
+  #camInfo{ position:absolute; left:0; right:0; bottom:20px; text-align:center; color:#fff; font-size:15px; font-weight:700; }
+  .srch{ position:relative; }
+  .sugg{ display:none; position:absolute; left:0; right:0; top:100%; margin-top:4px; background:#fff; border:1px solid var(--border); border-radius:12px; box-shadow:0 10px 28px rgba(0,0,0,.18); max-height:50vh; overflow-y:auto; z-index:60; }
+  .sg{ padding:11px 12px; border-bottom:1px solid #F0E8DC; cursor:pointer; }
+  .sg:last-child{ border-bottom:0; } .sg:active, .sg:hover{ background:var(--acc-s); }
+  .sg b{ display:block; font-size:15px; } .sg span{ font-size:12px; color:var(--soft); }
   #camClose{ position:absolute; top:12px; right:12px; z-index:2; }
   #challanBd .pop{ max-width:620px; max-height:92vh; overflow-y:auto; }
   .chn{ font-size:13px; } .chn .hd{ text-align:center; border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:8px; } .chn .hd b{ font-size:19px; display:block; }
   .sign{ display:flex; justify-content:space-between; margin-top:44px; font-size:12px; }
-  .toast{ position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:#261E16; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; z-index:1200; display:none; max-width:92vw; }
+  .toast{ position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#261E16; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; z-index:1300; display:none; max-width:92vw; text-align:center; }
   @media print{ body *{ visibility:hidden; } #printArea, #printArea *{ visibility:visible; } #printArea{ position:absolute; left:0; top:0; width:100%; } .noprint{ display:none!important; } }
 </style>
 </head>
@@ -82,7 +89,7 @@
   <div class="row" style="margin-top:14px"><button class="btn light" onclick="closeQty()">Cancel</button><button class="btn acc" onclick="confirmQty()">➕ Add</button></div>
 </div></div>
 
-<div id="camBox"><button id="camClose" class="btn light sm" onclick="stopCam()">✕ Close</button><div id="cam"></div></div>
+<div id="camBox"><button id="camClose" class="btn light sm" onclick="stopCam()">✓ Done</button><div id="cam"></div><div id="camInfo"></div></div>
 
 <div id="challanBd" class="bd"><div class="pop"><div id="printArea"></div>
   <div class="row noprint" style="margin-top:14px"><button class="btn acc" onclick="window.print()">🖨 Print / PDF</button><button class="btn light" onclick="closeChallan()">Close</button></div>
@@ -116,7 +123,7 @@ var PAGES = {
 };
 if (!PAGES[PAGE]) PAGE = 'counter';
 
-var ITEMS = [], BYCODE = {}, BYNAME = {}, WLEN = 4;
+var ITEMS = [], BYCODE = {}, BYNAME = {}, WLEN = 4, WDEC = 3;
 var CART = [], TAB = '', WRMODE = 'WASTAGE', SID = '', PEND = null, CAM = null;
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -130,14 +137,13 @@ var KIND = { M: 'Mithai/Namkeen', B: 'Bakery', O: 'Other material' };
 
 /* ============ ITEMS: phone me save (fast load) ============ */
 function setItems(r) {
-  WLEN = r.wlen || 4; BYCODE = {}; BYNAME = {};
+  WLEN = r.wlen || 4; WDEC = (r.wdec === 0 || r.wdec) ? r.wdec : 3; BYCODE = {}; BYNAME = {};
   ITEMS = r.items.map(function (a) { return { code: a[0], name: a[1], group: a[2], unit: a[3], kind: a[4] }; });
   ITEMS.forEach(function (it) {
     BYNAME[it.name.toLowerCase()] = it;
     String(it.code || '').split(',').forEach(function (c) { if (c.trim() && !BYCODE[normCode(c)]) BYCODE[normCode(c)] = it; });
   });
   $('sub').textContent = ITEMS.length + ' items';
-  if ($('dl')) fillDatalist();
 }
 function loadItems() {
   try { var c = JSON.parse(localStorage.getItem('vb_items') || 'null'); if (c && c.items) setItems(c); } catch (e) {}
@@ -175,24 +181,41 @@ function vEntry() {
       '<div class="note">' + c.note + '</div>' +
       '<div class="scanbox"><b>⚡ Barcode scan karo</b><div class="row" style="margin-top:8px"><input id="scan" placeholder="Yahan click karke scan karo" autocomplete="off" enterkeyhint="done">' +
       '<button class="btn acc sm" onclick="startCam()">📷</button></div></div>' +
-      '<div><span class="lbl">Ya naam se dhoondo</span><input id="search" list="dl" placeholder="Item ka naam likho..." autocomplete="off"><datalist id="dl"></datalist></div>' +
+      '<div class="srch"><span class="lbl">Ya naam se dhoondo</span><input id="search" placeholder="🔍 Item ka naam likho..." autocomplete="off" autocorrect="off" spellcheck="false"><div id="sugg" class="sugg"></div></div>' +
     '</div><div class="box">' +
       '<div><span class="lbl" id="cartLbl">Items</span><div id="cart" class="cart"></div></div>' + (c.extra || '') +
       '<div><span class="lbl">Aapka naam</span><input id="fUser" value="' + esc(user()) + '"></div>' +
       '<button class="btn acc" id="saveBtn" onclick="saveEntry()">' + c.btn + '</button><div id="msg" class="msg"></div>' +
     '</div></div>';
-  fillDatalist();
   var sc = $('scan');
   sc.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); onCode(sc.value); sc.value = ''; } });
-  $('search').addEventListener('change', function () { var it = BYNAME[this.value.trim().toLowerCase()]; if (it) { this.value = ''; if (allowed(it)) askQty(it); } });
+  var se = $('search');
+  se.addEventListener('input', showSugg);
+  se.addEventListener('focus', showSugg);
+  se.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (SUGG[0]) pickSugg(0); } });
+  document.addEventListener('click', function (e) { if (!e.target.closest('.srch')) hideSugg(); });
   renderCart();
   if (window.innerWidth > 700) sc.focus();
 }
 function setWR(m) { if (CART.length && !confirm('List khali ho jayegi. Badlein?')) return; WRMODE = m; CART = []; newSid(); vEntry(); }
-function fillDatalist() {
-  var k = entryCfg().kinds;
-  $('dl').innerHTML = ITEMS.filter(function (i) { return !k || k.indexOf(i.kind) !== -1; }).map(function (i) { return '<option value="' + esc(i.name) + '">'; }).join('');
+/* ---- Naam se dhoondo: apna dropdown (mobile + computer dono me same) ---- */
+var SUGG = [];
+function showSugg() {
+  var q = $('search').value.trim().toLowerCase(), k = entryCfg().kinds, words = q.split(/\s+/).filter(String);
+  SUGG = [];
+  for (var i = 0; i < ITEMS.length && SUGG.length < 40; i++) {
+    var it = ITEMS[i]; if (k && k.indexOf(it.kind) === -1) continue;
+    var hay = (it.name + ' ' + (it.code || '') + ' ' + (it.group || '')).toLowerCase();
+    if (words.every(function (w) { return hay.indexOf(w) !== -1; })) SUGG.push(it);
+  }
+  if (q) SUGG.sort(function (a, b) { return (a.name.toLowerCase().indexOf(q) === 0 ? 0 : 1) - (b.name.toLowerCase().indexOf(q) === 0 ? 0 : 1); });
+  $('sugg').innerHTML = SUGG.length ? SUGG.map(function (it, i) {
+    return '<div class="sg" onmousedown="event.preventDefault()" onclick="pickSugg(' + i + ')"><b>' + esc(it.name) + '</b><span>' + esc(it.group || KIND[it.kind]) + (it.code ? ' · ' + esc(it.code) : '') + (it.unit ? ' · ' + esc(it.unit) : '') + '</span></div>';
+  }).join('') : '<div class="sg"><span>Koi item nahi mila</span></div>';
+  $('sugg').style.display = 'block';
 }
+function hideSugg() { if ($('sugg')) $('sugg').style.display = 'none'; }
+function pickSugg(i) { var it = SUGG[i]; if (!it) return; $('search').value = ''; hideSugg(); $('search').blur(); if (allowed(it)) askQty(it); }
 function allowed(it) {
   var k = entryCfg().kinds;
   if (!k || k.indexOf(it.kind) !== -1) return true;
@@ -204,12 +227,13 @@ function onCode(raw) {
   var code = String(raw || '').trim().replace(/^#+/, ''); if (!code) return;
   var it = BYCODE[normCode(code)];
   if (it) { if (allowed(it)) { beep(true); askQty(it); } return; }
-  if (code.length > WLEN) {
-    var it2 = BYCODE[normCode(code.substring(0, WLEN))], w = parseFloat(code.substring(WLEN));
-    if (it2 && w > 0) { if (allowed(it2)) { beep(true); addCart(it2, w); toast('➕ ' + it2.name + ' × ' + w); } if (CAM) setTimeout(resumeCam, 700); return; }
+  // Weight barcode: 815700500 -> code 8157 + weight 00500 -> 0.500 kg
+  var rest = code.substring(WLEN);
+  if (code.length > WLEN && /^\d+$/.test(rest)) {
+    var it2 = BYCODE[normCode(code.substring(0, WLEN))], w = Math.round(parseInt(rest, 10) / Math.pow(10, WDEC) * 1000) / 1000;
+    if (it2 && w > 0) { if (allowed(it2)) { beep(true); addCart(it2, w); toast('➕ ' + it2.name + ' — ' + w.toFixed(3) + ' ' + (it2.unit || 'kg')); } return; }
   }
-  beep(false); msg('Code Product_Master me nahi hai: <b>' + esc(code) + '</b>', false);
-  if (CAM) setTimeout(resumeCam, 1200);
+  beep(false); msg('Code Product_Master me nahi hai: <b>' + esc(code) + '</b>', false); toast('❌ Code nahi mila: ' + code);
 }
 function askQty(it) {
   PEND = it; $('popName').textContent = it.name;
@@ -217,7 +241,7 @@ function askQty(it) {
   $('popQty').value = ''; $('popQty').placeholder = it.unit || 'Qty';
   $('qtyBd').classList.add('open'); setTimeout(function () { $('popQty').focus(); }, 60);
 }
-function closeQty() { $('qtyBd').classList.remove('open'); PEND = null; if (CAM) resumeCam(); else if ($('scan') && window.innerWidth > 700) $('scan').focus(); }
+function closeQty() { $('qtyBd').classList.remove('open'); PEND = null; if (CAM) return; else if ($('scan') && window.innerWidth > 700) $('scan').focus(); }
 function confirmQty() { var q = parseFloat($('popQty').value); if (isNaN(q) || q <= 0) { $('popQty').focus(); return; } addCart(PEND, q); toast('➕ ' + PEND.name + ' × ' + q); closeQty(); }
 $('popQty').addEventListener('keydown', function (e) { if (e.key === 'Enter') confirmQty(); if (e.key === 'Escape') closeQty(); });
 function addCart(it, q) {
@@ -227,6 +251,7 @@ function addCart(it, q) {
 }
 function renderCart() {
   $('cartLbl').textContent = 'Items (' + CART.length + ')';
+  if ($('camInfo')) $('camInfo').textContent = CART.length ? CART.length + ' item list me · scan karte raho' : 'Barcode camera ke saamne rakho';
   $('cart').innerHTML = CART.length ? CART.map(function (c, i) {
     return '<div class="ci"><div class="nm"><b>' + esc(c.name) + '</b><span>' + KIND[c.kind] + (c.code ? ' · ' + esc(c.code) : '') + '</span></div>' +
       '<input type="number" step="any" inputmode="decimal" value="' + c.qty + '" onchange="CART[' + i + '].qty=parseFloat(this.value)||0">' +
@@ -253,24 +278,60 @@ async function saveEntry() {
   b.disabled = false; b.textContent = label;
 }
 
-/* ============ CAMERA (library sirf zarurat par load) ============ */
+/* ============ CAMERA: bina ruke scan (native detector = fast, warna html5-qrcode) ============ */
+var lastC = '', lastT = 0, candC = '', candN = 0;
 function loadLib(cb) {
   if (window.Html5Qrcode) return cb();
   var s = document.createElement('script'); s.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
-  s.onload = cb; s.onerror = function () { msg('Camera scanner load nahi hua', false); }; document.head.appendChild(s);
+  s.onload = cb; s.onerror = function () { stopCam(); msg('Camera scanner load nahi hua', false); }; document.head.appendChild(s);
 }
-var lastC = '', lastT = 0;
-function startCam() {
+// Har detection yahan aata hai. Qty popup khula ho to ignore; same code 2 baar padhe tabhi maano (galat read se bachav);
+// same item 2.5 sec ke andar dobara nahi.
+function camHit(txt) {
+  txt = String(txt || '').trim(); if (!txt || $('qtyBd').classList.contains('open')) return;
+  if (txt === candC) candN++; else { candC = txt; candN = 1; }
+  if (candN < 2) return;
+  if (txt === lastC && Date.now() - lastT < 2500) return;
+  lastC = txt; lastT = Date.now(); candN = 0;
+  onCode(txt);
+}
+async function startCam() {
+  if (CAM) return;
+  $('camBox').classList.add('open'); $('cam').innerHTML = '<div class="empty" style="color:#fff">Camera khul raha hai...</div>';
+  if ('BarcodeDetector' in window) {
+    try {
+      var det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'upc_a', 'upc_e', 'itf', 'codabar'] });
+      var st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } });
+      var v = document.createElement('video'); v.setAttribute('playsinline', ''); v.muted = true; v.srcObject = st;
+      $('cam').innerHTML = ''; $('cam').appendChild(v); await v.play();
+      CAM = { native: true, stream: st, run: true };
+      (async function loop() {
+        while (CAM && CAM.run) {
+          try { var r = await det.detect(v); if (r && r.length) camHit(r[0].rawValue); } catch (e) {}
+          await new Promise(function (ok) { setTimeout(ok, 90); });
+        }
+      })();
+      return;
+    } catch (e) { /* fallback neeche */ }
+  }
   loadLib(function () {
-    $('camBox').classList.add('open'); CAM = new Html5Qrcode('cam');
-    CAM.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 280, height: 130 } }, function (txt) {
-      if (txt === lastC && Date.now() - lastT < 2500) return; lastC = txt; lastT = Date.now();
-      try { CAM.pause(true); } catch (e) {} onCode(txt);
-    }).catch(function (e) { stopCam(); msg('Camera nahi khula: ' + e, false); });
+    $('cam').innerHTML = '';
+    var F = Html5QrcodeSupportedFormats;
+    var h = new Html5Qrcode('cam', { formatsToSupport: [F.EAN_13, F.EAN_8, F.CODE_128, F.CODE_39, F.UPC_A, F.UPC_E, F.ITF, F.CODABAR], experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false });
+    CAM = { native: false, h: h };
+    h.start({ facingMode: 'environment' }, { fps: 15, qrbox: function (w, hh) { return { width: Math.floor(w * 0.85), height: Math.floor(Math.min(hh * 0.4, 180)) }; } }, camHit, function () {})
+      .catch(function (e) { stopCam(); msg('Camera nahi khula: ' + e, false); });
   });
 }
-function resumeCam() { try { if (CAM) CAM.resume(); } catch (e) {} }
-function stopCam() { if (CAM) { try { CAM.stop().catch(function () {}); } catch (e) {} CAM = null; } $('camBox').classList.remove('open'); }
+function stopCam() {
+  if (CAM) {
+    if (CAM.native) { CAM.run = false; try { CAM.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
+    else { try { CAM.h.stop().catch(function () {}); } catch (e) {} }
+    CAM = null;
+  }
+  $('camBox').classList.remove('open'); $('cam').innerHTML = '';
+  candC = ''; candN = 0;
+}
 
 /* ============ RECEIVE (counter: dispatch | factory: return) ============ */
 var RECV = [];
