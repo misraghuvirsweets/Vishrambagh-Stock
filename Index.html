@@ -131,7 +131,7 @@ function msg(t, ok) { var m = $('msg'); if (m) { m.innerHTML = t; m.className = 
 function toast(t) { var e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(function () { e.style.display = 'none'; }, 1800); }
 function user() { return localStorage.getItem('vb_user') || ''; }
 function newSid() { SID = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
-function normCode(c) { var s = String(c || '').replace(/[\s\$#&£₤]/g, ''); if (/^\d+$/.test(s)) s = String(parseInt(s, 10)); return s.toLowerCase(); }
+function normCode(c) { var s = String(c || '').replace(/[\s\$#&£₤'"]/g, ''); if (/^\d+$/.test(s)) s = s.replace(/^0+(?=\d)/, ''); return s.toLowerCase(); }
 function beep(ok) { try { var a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(); o.frequency.value = ok ? 1300 : 280; o.connect(a.destination); o.start(); setTimeout(function () { o.stop(); a.close(); }, ok ? 100 : 450); } catch (e) {} if (navigator.vibrate) navigator.vibrate(ok ? 50 : [80, 60, 80]); }
 var KIND = { M: 'Mithai/Namkeen', B: 'Bakery', O: 'Other material' };
 
@@ -141,14 +141,19 @@ function setItems(r) {
   ITEMS = r.items.map(function (a) { return { code: a[0], name: a[1], group: a[2], unit: a[3], kind: a[4] }; });
   ITEMS.forEach(function (it) {
     BYNAME[it.name.toLowerCase()] = it;
-    String(it.code || '').split(',').forEach(function (c) { if (c.trim() && !BYCODE[normCode(c)]) BYCODE[normCode(c)] = it; });
+    String(it.code || '').split(/[,\/]/).forEach(function (c) { var k = normCode(c); if (k && !BYCODE[k]) BYCODE[k] = it; });
   });
   $('sub').textContent = ITEMS.length + ' items';
 }
+var LAST_REFRESH = 0;
 function loadItems() {
   try { var c = JSON.parse(localStorage.getItem('vb_items') || 'null'); if (c && c.items) setItems(c); } catch (e) {}
-  api('getItems').then(function (r) { setItems(r); try { localStorage.setItem('vb_items', JSON.stringify(r)); } catch (e) {} })
-    .catch(function (e) { if (!ITEMS.length) alert('Items load nahi hue: ' + e.message); });
+  return refreshItems();
+}
+function refreshItems() {
+  LAST_REFRESH = Date.now();
+  return api('getItems').then(function (r) { setItems(r); try { localStorage.setItem('vb_items', JSON.stringify(r)); } catch (e) {} return true; })
+    .catch(function (e) { if (!ITEMS.length) alert('Items load nahi hue: ' + e.message); return false; });
 }
 
 /* ============ TABS ============ */
@@ -164,7 +169,7 @@ function openTab(t) {
 /* ============ ENTRY SCREENS (Inward / Dispatch / Wastage-Return) ============ */
 function entryCfg() {
   if (TAB === 'dispatch') return { kinds: ['M'], note: 'From <b>Mithai Factory</b> → To <b>Vishrambagh</b>. Sirf Mithai/Namkeen items.', btn: '🚚 Dispatch + Challan' };
-  if (TAB === 'inward') return { kinds: ['O'], note: 'Confectionery / cold drink / snacks ka maal. Bluetooth scanner se scan karo. Mithai aur Bakery yahan nahi aate.', btn: '💾 Save Inward',
+  if (TAB === 'inward') return { kinds: null, note: 'Bahar se aaya maal (namkeen packet, confectionery, cold drink, snacks...) scan karo. <b>Factory ke Dispatch challan wala maal "Receive" tab se lo</b>, yahan dobara mat daalo.', btn: '💾 Save Inward',
     extra: '<div class="row"><div><span class="lbl">Supplier (optional)</span><input id="fSup"></div><div><span class="lbl">Bill No (optional)</span><input id="fBill"></div></div>' };
   if (WRMODE === 'WASTAGE') return { kinds: null, note: 'Kharab / expiry / toot-phoot. Stock turant minus hoga. Koi bhi item chalega.', btn: '🗑 Save Wastage',
     extra: '<div><span class="lbl">Reason</span><select id="fReason"><option>Kharab</option><option>Expiry</option><option>Toot-phoot</option><option>Sample / Testing</option><option>Other</option></select></div>' };
@@ -180,7 +185,7 @@ function vEntry() {
     '<div class="grid two"><div class="box">' +
       '<div class="note">' + c.note + '</div>' +
       '<div class="scanbox"><b>⚡ Barcode scan karo</b><div class="row" style="margin-top:8px"><input id="scan" placeholder="Yahan click karke scan karo" autocomplete="off" enterkeyhint="done">' +
-      '<button class="btn acc sm" onclick="startCam()">📷</button></div></div>' +
+      '<button class="btn acc sm" onclick="startCam()">📷</button><button class="btn light sm" title="Item list update" onclick="toast(\'🔄 Updating...\');refreshItems().then(function(){toast(\'✔ \' + ITEMS.length + \' items\')})">🔄</button></div></div>' +
       '<div class="srch"><span class="lbl">Ya naam se dhoondo</span><input id="search" placeholder="🔍 Item ka naam likho..." autocomplete="off" autocorrect="off" spellcheck="false"><div id="sugg" class="sugg"></div></div>' +
     '</div><div class="box">' +
       '<div><span class="lbl" id="cartLbl">Items</span><div id="cart" class="cart"></div></div>' + (c.extra || '') +
@@ -223,7 +228,7 @@ function allowed(it) {
   msg(esc(it.name) + ' (' + KIND[it.kind] + ') yahan nahi chalega' + (it.kind === 'B' && TAB === 'wr' ? ' — Bakery return Bakery link se karo' : ''), false);
   return false;
 }
-function onCode(raw) {
+function onCode(raw, retried) {
   var code = String(raw || '').trim().replace(/^#+/, ''); if (!code) return;
   var it = BYCODE[normCode(code)];
   if (it) { if (allowed(it)) { beep(true); askQty(it); } return; }
@@ -233,7 +238,9 @@ function onCode(raw) {
     var it2 = BYCODE[normCode(code.substring(0, WLEN))], w = Math.round(parseInt(rest, 10) / Math.pow(10, WDEC) * 1000) / 1000;
     if (it2 && w > 0) { if (allowed(it2)) { beep(true); addCart(it2, w); toast('➕ ' + it2.name + ' — ' + w.toFixed(3) + ' ' + (it2.unit || 'kg')); } return; }
   }
-  beep(false); msg('Code Product_Master me nahi hai: <b>' + esc(code) + '</b>', false); toast('❌ Code nahi mila: ' + code);
+  if (!retried && Date.now() - LAST_REFRESH > 30000) { toast('🔄 Naya item? list update ho rahi hai...'); refreshItems().then(function () { onCode(code, true); }); return; }
+  beep(false); toast('❌ Code nahi mila: ' + code);
+  msg('Code <b>' + esc(code) + '</b> Product_Master me nahi mila. Product_Master ke "User Defined Code" me ye code daalo.', false);
 }
 function askQty(it) {
   PEND = it; $('popName').textContent = it.name;
