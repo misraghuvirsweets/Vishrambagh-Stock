@@ -143,7 +143,13 @@ function api(action) {
     var cb = '__cb' + (++_n) + '_' + Date.now(), s = document.createElement('script');
     var t = setTimeout(function () { done(); rej(new Error('No response from server, please try again')); }, 90000);
     function done() { clearTimeout(t); delete window[cb]; s.remove(); }
-    window[cb] = function (r) { done(); r.ok ? res(r.result) : rej(new Error(r.error)); };
+    window[cb] = function (r) {
+      done();
+      if (r.ok) return res(r.result);
+      var m = String(r.error || '');
+      if (/^Unknown action/.test(m)) m = 'The server is running an old version of the code. In Apps Script: Deploy → Manage deployments → ✏ → Version: New version → Deploy. Then refresh this page.';
+      rej(new Error(m));
+    };
     s.onerror = function () { done(); rej(new Error('Network error / API_URL galat')); };
     s.src = API_URL + '?action=' + encodeURIComponent(action) + '&args=' + encodeURIComponent(JSON.stringify(args)) + '&callback=' + cb;
     document.body.appendChild(s);
