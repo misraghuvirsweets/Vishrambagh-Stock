@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raghuvir Sweets — Vishrambagh Stock</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root{ --bg:#F3EDE2; --surface:#fff; --text:#261E16; --soft:#706254; --border:#DFD2BF;
+    --green:#3D5E26; --green-s:#DFE8D5; --terra:#A63C19; --terra-s:#F5DFD6; --navy:#2C4A5E; --navy-s:#DCE6EA;
+    --gold:#96731E; --gold-s:#F3E7C9; --brown:#7A4A21; --brown-s:#EDE0D0; --r:14px; --acc:var(--terra); --acc-s:var(--terra-s); }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body{ margin:0; background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; }
+  .wrap{ max-width:720px; margin:0 auto; padding:14px 12px 60px; }
+  header{ text-align:center; margin-bottom:10px; }
+  header h1{ font-family:'Fraunces',serif; font-size:23px; margin:0; }
+  header p{ margin:2px 0 0; font-size:13px; color:var(--soft); font-weight:600; }
+  .menu{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
+  .mbtn{ border:0; border-radius:var(--r); padding:22px 8px; color:#fff; font-family:'Fraunces',serif; font-size:16px; cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,.07); }
+  .mbtn:active{ transform:scale(.97); }
+  .mbtn small{ display:block; font-family:'Inter'; font-size:11px; opacity:.85; margin-top:4px; }
+  .panel{ background:var(--surface); border:1px solid var(--border); border-radius:var(--r); overflow:hidden; }
+  .phead{ display:flex; align-items:center; gap:8px; padding:12px 14px; font-family:'Fraunces',serif; font-size:18px; background:var(--acc-s); color:var(--acc); border-bottom:1px solid var(--border); }
+  .back{ border:0; background:none; font-size:22px; color:inherit; cursor:pointer; font-weight:700; }
+  .pbody{ padding:14px; display:flex; flex-direction:column; gap:12px; }
+  .scanbox{ border:2px dashed var(--acc); background:var(--acc-s); border-radius:12px; padding:12px; }
+  .scanbox b{ color:var(--acc); font-size:14px; }
+  input, select, textarea{ width:100%; padding:11px 12px; border:1px solid var(--border); border-radius:10px; font-size:15px; font-family:inherit; background:#fff; color:var(--text); outline:none; }
+  input:focus, select:focus{ border-color:var(--acc); }
+  #scan{ font-size:18px; font-weight:600; border:2px solid var(--acc); margin-top:6px; }
+  .row{ display:flex; gap:8px; align-items:center; }
+  .row > *{ flex:1; }
+  .lbl{ font-size:11px; text-transform:uppercase; letter-spacing:.05em; font-weight:700; color:var(--soft); margin-bottom:4px; display:block; }
+  .btn{ border:0; border-radius:10px; padding:13px 16px; font-size:15px; font-weight:700; font-family:inherit; cursor:pointer; background:#261E16; color:#fff; }
+  .btn.acc{ background:var(--acc); } .btn.green{ background:var(--green); } .btn.light{ background:#EFE9DE; color:var(--text); }
+  .btn.small{ padding:9px 12px; font-size:13px; flex:0 0 auto; }
+  .btn:disabled{ opacity:.5; }
+  .cart{ border:1px solid var(--border); border-radius:12px; background:#FAF7F2; padding:2px 12px; max-height:340px; overflow-y:auto; }
+  .ci{ display:flex; align-items:center; gap:8px; padding:9px 0; border-bottom:1px dashed var(--border); }
+  .ci:last-child{ border-bottom:0; }
+  .ci .nm{ flex:1; min-width:0; } .ci .nm b{ font-size:14px; display:block; } .ci .nm span{ font-size:11px; color:var(--soft); }
+  .ci input{ width:84px; flex:0 0 84px; text-align:right; padding:7px; }
+  .x{ background:#F2E8DB; border:0; color:#9E2F11; border-radius:50%; width:28px; height:28px; font-weight:700; cursor:pointer; flex:0 0 28px; }
+  .empty{ text-align:center; color:#888; padding:14px; font-size:13px; }
+  .card{ border:1px solid var(--border); border-radius:12px; padding:12px; background:#fff; }
+  .card h3{ margin:0 0 6px; font-size:15px; } .card .meta{ font-size:12px; color:var(--soft); margin-bottom:8px; }
+  table{ width:100%; border-collapse:collapse; font-size:13.5px; }
+  th, td{ padding:7px 5px; border-bottom:1px solid var(--border); text-align:left; }
+  th{ background:#F5EEE3; font-size:12px; } td.n, th.n{ text-align:right; }
+  .tag{ display:inline-block; padding:2px 8px; border-radius:10px; font-size:11.5px; font-weight:700; }
+  .URGENT{ background:#F8D3C9; color:#8a2208; } .REORDER{ background:#FCE9C2; color:#7a5200; } .OK{ background:var(--green-s); color:var(--green); }
+  .Pending{ background:#FCE9C2; color:#7a5200; } .Received{ background:var(--green-s); color:var(--green); } .Sent{ background:var(--navy-s); color:var(--navy); }
+  .msg{ font-size:13.5px; font-weight:600; text-align:center; min-height:18px; }
+  .msg.ok{ color:var(--green); } .msg.err{ color:var(--terra); }
+  .chips{ display:flex; gap:6px; flex-wrap:wrap; }
+  .chip{ border:1px solid var(--border); background:#fff; border-radius:20px; padding:6px 12px; font-size:12.5px; cursor:pointer; }
+  .chip.on{ background:var(--acc); color:#fff; border-color:var(--acc); }
+  .bd{ position:fixed; inset:0; background:rgba(20,16,12,.45); backdrop-filter:blur(8px); z-index:1000; display:none; align-items:center; justify-content:center; padding:14px; }
+  .bd.open{ display:flex; }
+  .pop{ background:#fff; border-radius:18px; padding:20px; width:100%; max-width:360px; }
+  .pop h3{ font-family:'Fraunces',serif; margin:0; text-align:center; font-size:20px; }
+  .pop .sub{ text-align:center; font-size:12px; color:var(--soft); text-transform:uppercase; font-weight:700; margin:4px 0 14px; }
+  #popQty{ font-size:28px; font-weight:700; text-align:center; }
+  #camBox{ position:fixed; inset:0; background:#000; z-index:1100; display:none; }
+  #camBox.open{ display:block; }
+  #cam{ width:100%; max-width:600px; margin:60px auto 0; }
+  #camClose{ position:absolute; top:12px; right:12px; z-index:2; }
+  #challanBd .pop{ max-width:560px; max-height:90vh; overflow-y:auto; }
+  .chn{ font-size:13px; } .chn .top{ text-align:center; border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:8px; }
+  .chn .top b{ font-size:19px; display:block; }
+  .sign{ display:flex; justify-content:space-between; margin-top:40px; font-size:12px; }
+  @media print{
+    body *{ visibility:hidden; }
+    #printArea, #printArea *{ visibility:visible; }
+    #printArea{ position:absolute; left:0; top:0; width:100%; }
+    .noprint{ display:none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Raghuvir Sweets &amp; Bakers</h1><p id="pageTitle"></p></header>
+  <div id="menu" class="menu"></div>
+  <div id="screen" class="panel" hidden>
+    <div class="phead"><button class="back" onclick="goMenu()">←</button><span id="scrTitle"></span></div>
+    <div class="pbody" id="scrBody"></div>
+  </div>
+</div>
+
+<!-- qty popup -->
+<div id="qtyBd" class="bd">
+  <div class="pop">
+    <h3 id="popName"></h3>
+    <div class="sub" id="popSub"></div>
+    <span class="lbl" style="text-align:center">Quantity</span>
+    <input id="popQty" type="number" step="any" inputmode="decimal">
+    <div class="row" style="margin-top:14px">
+      <button class="btn light" onclick="closeQty()">Cancel</button>
+      <button class="btn acc" onclick="confirmQty()">➕ Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- camera -->
+<div id="camBox"><button id="camClose" class="btn light small" onclick="stopCam()">✕ Close</button><div id="cam"></div></div>
+
+<!-- challan -->
+<div id="challanBd" class="bd"><div class="pop"><div id="printArea"></div>
+  <div class="row noprint" style="margin-top:14px">
+    <button class="btn acc" onclick="window.print()">🖨 Print / PDF</button>
+    <button class="btn light" onclick="closeChallan()">Close</button>
+  </div></div></div>
+
+<script>
+/* ===================== ⚠ YAHAN APNA /exec URL DAALO ===================== */
+var API_URL = 'https://script.google.com/macros/s/AKfycbyn3XsjDA3InHprNMWUkyfokx9yU54LTT2ZRql_s-1Pp5B7KsD0DU1N7ViozL0nOKD2/exec';
+/* ========================================================================= */
+
+var _n = 0;
+function api(action) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (res, rej) {
+    var cb = '__cb' + (++_n) + '_' + Date.now(), s = document.createElement('script');
+    var t = setTimeout(function () { done(); rej(new Error('Server se jawab nahi aaya. Internet check karke dobara try karo.')); }, 120000);
+    function done() { clearTimeout(t); delete window[cb]; s.remove(); }
+    window[cb] = function (r) { done(); r.ok ? res(r.result) : rej(new Error(r.error)); };
+    s.onerror = function () { done(); rej(new Error('Network error / API_URL galat')); };
+    s.src = API_URL + '?action=' + encodeURIComponent(action) + '&args=' + encodeURIComponent(JSON.stringify(args)) + '&callback=' + cb;
+    document.body.appendChild(s);
+  });
+}
+
+/* ===================== PAGES ===================== */
+var PAGE = new URLSearchParams(location.search).get('page') || 'counter';
+var PAGES = {
+  counter: { title: 'Vishrambagh Counter', menu: [
+    ['receive', 'Receive', 'Mithai / Bakery challan', '--green'],
+    ['inward', 'Inward (Scan)', 'Confectionery, cold drink...', '--gold'],
+    ['wastage', 'Wastage', 'Kharab / expiry', '--brown'],
+    ['return', 'Return', 'Challan banega', '--terra'],
+    ['stock', 'Real-time Stock', 'In − Out', '--navy'],
+    ['reorder', 'Reorder', '8 din avg', '--green'],
+    ['challans', 'Challans', 'Sab challan', '--navy'],
+    ['adjust', 'Opening / Adjust', 'Pehli baar stock', '--brown'] ] },
+  mithai: { title: 'Mithai & Namkeen Factory', menu: [
+    ['dispatch', 'Dispatch', 'Vishrambagh ke liye', '--terra'],
+    ['retrecv', 'Return Receive', 'Vishrambagh se aaya', '--green'],
+    ['challans', 'Challans', '', '--navy'] ] },
+  bakery: { title: 'Bakery Factory (Savali)', menu: [
+    ['retrecv', 'Return Receive', 'Vishrambagh se aaya', '--green'],
+    ['challans', 'Challans', '', '--navy'] ] }
+};
+if (!PAGES[PAGE]) PAGE = 'counter';
+
+var ITEMS = [], BYCODE = {}, BYNAME = {}, WLEN = 4;
+var CART = [], MODE = '', SUBMIT_ID = '', PENDING_ITEM = null;
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function msg(t, ok) { var m = $('msg'); if (!m) { if (!ok) alert(t); return; } m.innerHTML = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
+function user() { return localStorage.getItem('vb_user') || ''; }
+function newSubmitId() { SUBMIT_ID = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function normCode(c) { var s = String(c || '').replace(/[\s\$#&£₤]/g, ''); if (/^\d+$/.test(s)) s = String(parseInt(s, 10)); return s.toLowerCase(); }
+function beep(ok) { try { var a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(); o.frequency.value = ok ? 1300 : 280; o.connect(a.destination); o.start(); setTimeout(function () { o.stop(); a.close(); }, ok ? 110 : 450); } catch (e) {} if (navigator.vibrate) navigator.vibrate(ok ? 60 : [80, 60, 80]); }
+
+function goMenu() {
+  stopCam(); $('screen').hidden = true; $('menu').hidden = false;
+  $('menu').innerHTML = PAGES[PAGE].menu.map(function (m) {
+    return '<button class="mbtn" style="background:var(' + m[3] + ')" onclick="open_(\'' + m[0] + '\')">' + m[1] + '<small>' + m[2] + '</small></button>';
+  }).join('');
+}
+function open_(mode) {
+  MODE = mode; CART = []; newSubmitId();
+  var m = PAGES[PAGE].menu.find(function (x) { return x[0] === mode; });
+  document.documentElement.style.setProperty('--acc', 'var(' + m[3] + ')');
+  document.documentElement.style.setProperty('--acc-s', 'var(' + m[3] + '-s)');
+  $('menu').hidden = true; $('screen').hidden = false; $('scrTitle').textContent = m[1];
+  ({ dispatch: vEntry, inward: vEntry, wastage: vEntry, return: vEntry, adjust: vEntry,
+     receive: vReceive, retrecv: vRetRecv, stock: vStock, reorder: vReorder, challans: vChallans })[mode]();
+}
+
+/* ===================== ITEM ENTRY (scan / camera / search) ===================== */
+var ENTRY = {
+  dispatch: { kinds: ['MITHAI'], note: 'From: Mithai Factory → To: <b>Vishrambagh</b>', btn: '🚀 Dispatch + Challan' },
+  inward:   { kinds: ['OTHER'], note: 'Confectionery / cold drink / snacks — Bluetooth scanner se scan karo. (Mithai/Bakery "Receive" se aate hain.)', btn: '💾 Save Inward',
+              extra: '<div class="row"><div><span class="lbl">Supplier (optional)</span><input id="fSupplier"></div><div><span class="lbl">Bill No (optional)</span><input id="fBill"></div></div>' },
+  wastage:  { kinds: null, note: 'Kharab / expiry / toot-phoot — stock turant minus hoga.', btn: '💾 Save Wastage',
+              extra: '<div><span class="lbl">Reason</span><select id="fReason"><option>Kharab</option><option>Expiry</option><option>Toot-phoot</option><option>Sample / Testing</option><option>Other</option></select></div>' },
+  return:   { kinds: null, note: 'Mithai/Namkeen → Mithai Factory challan, Bakery → Bakery Factory challan, baaki → Supplier challan. <b>Stock turant minus hoga.</b>', btn: '↩ Return + Challan',
+              extra: '<div><span class="lbl">Reason</span><select id="fReason"><option>Kharab</option><option>Expiry</option><option>Extra stock</option><option>Quality issue</option><option>Other</option></select></div>' +
+                     '<div><span class="lbl">Supplier naam (sirf Other material return ho to)</span><input id="fSupplier"></div>' },
+  adjust:   { kinds: null, neg: true, note: 'Opening stock ya galti sudharne ke liye. Kam karna ho to minus qty daalo (jaise -2).', btn: '💾 Save Adjustment' }
+};
+
+function vEntry() {
+  var c = ENTRY[MODE];
+  var names = ITEMS.filter(function (i) { return !c.kinds || c.kinds.indexOf(i.kind) !== -1; });
+  $('scrBody').innerHTML =
+    '<div class="meta" style="font-size:13px;color:var(--soft)">' + c.note + '</div>' +
+    '<div class="scanbox"><b>⚡ Barcode scan karo</b> <span style="font-size:12px;color:var(--soft)">(Bluetooth scanner: box me click karke scan)</span>' +
+    '<div class="row"><input id="scan" placeholder="Scan / code type karke Enter" autocomplete="off" inputmode="none">' +
+    '<button class="btn acc small" onclick="startCam()">📷 Camera</button></div></div>' +
+    '<div><span class="lbl">Ya naam se dhoondo</span><input id="search" list="dl" placeholder="Item ka naam likho..." autocomplete="off">' +
+    '<datalist id="dl">' + names.map(function (i) { return '<option value="' + esc(i.name) + '">'; }).join('') + '</datalist></div>' +
+    '<div><span class="lbl" id="cartLbl">Items</span><div id="cart" class="cart"></div></div>' +
+    (c.extra || '') +
+    '<div><span class="lbl">Aapka naam</span><input id="fUser" value="' + esc(user()) + '"></div>' +
+    '<button class="btn" id="saveBtn" onclick="saveEntry()">' + c.btn + '</button><div id="msg" class="msg"></div>';
+  var sc = $('scan');
+  sc.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); onCode(sc.value); sc.value = ''; } });
+  sc.addEventListener('focus', function () { sc.setAttribute('inputmode', 'none'); });
+  $('search').addEventListener('change', function () { var it = BYNAME[this.value.trim().toLowerCase()]; if (it) { this.value = ''; askQty(it); } });
+  renderCart(); sc.focus();
+}
+
+function allowed(it) {
+  var k = ENTRY[MODE] && ENTRY[MODE].kinds;
+  if (!k || k.indexOf(it.kind) !== -1) return true;
+  beep(false);
+  msg(esc(it.name) + ' yahan nahi chalega (' + (it.kind === 'OTHER' ? 'Other material' : it.kind === 'MITHAI' ? 'Mithai/Namkeen' : 'Bakery') + ').', false);
+  return false;
+}
+
+// Scan logic: pura code master me? -> qty poochho. Nahi to weight barcode (pehle WLEN akshar code + baaki qty) -> seedha add.
+function onCode(raw) {
+  var code = String(raw || '').trim().replace(/^#+/, '');
+  if (!code) return;
+  var it = BYCODE[normCode(code)];
+  if (it) { if (allowed(it)) { beep(true); askQty(it); } return; }
+  if (code.length > WLEN) {
+    var it2 = BYCODE[normCode(code.substring(0, WLEN))], w = parseFloat(code.substring(WLEN));
+    if (it2 && w > 0) { if (allowed(it2)) { beep(true); addToCart(it2, w); msg('➕ ' + esc(it2.name) + ' × ' + w, true); } return; }
+  }
+  beep(false); msg('Ye code Product_Master me nahi hai: <b>' + esc(code) + '</b>', false);
+}
+
+function askQty(it) {
+  PENDING_ITEM = it;
+  $('popName').textContent = it.name; $('popSub').textContent = (it.group || '') + (it.unit ? ' · ' + it.unit : '') + (it.code ? ' · ' + it.code : '');
+  $('popQty').value = ''; $('popQty').placeholder = it.unit || 'Qty';
+  $('qtyBd').classList.add('open'); setTimeout(function () { $('popQty').focus(); }, 80);
+}
+function closeQty() { $('qtyBd').classList.remove('open'); PENDING_ITEM = null; if ($('scan')) $('scan').focus(); }
+function confirmQty() {
+  var q = parseFloat($('popQty').value);
+  if (isNaN(q) || q === 0 || (q < 0 && !ENTRY[MODE].neg)) { $('popQty').focus(); return; }
+  addToCart(PENDING_ITEM, q); closeQty(); if (CAM) setTimeout(resumeCam, 300);
+}
+$('popQty').addEventListener('keydown', function (e) { if (e.key === 'Enter') confirmQty(); if (e.key === 'Escape') closeQty(); });
+
+function addToCart(it, q) {
+  var ex = CART.find(function (c) { return c.name === it.name; });
+  if (ex) ex.qty = Math.round((ex.qty + q) * 1000) / 1000;
+  else CART.unshift({ code: it.code, name: it.name, group: it.group, unit: it.unit, kind: it.kind, qty: q });
+  renderCart();
+}
+function renderCart() {
+  $('cartLbl').textContent = 'Items (' + CART.length + ')';
+  $('cart').innerHTML = CART.length ? CART.map(function (c, i) {
+    return '<div class="ci"><div class="nm"><b>' + esc(c.name) + '</b><span>' + esc(c.group) + (c.code ? ' · ' + esc(c.code) : '') + '</span></div>' +
+      '<input type="number" step="any" value="' + c.qty + '" onchange="CART[' + i + '].qty=parseFloat(this.value)||0">' +
+      '<span style="font-size:11px;width:28px">' + esc(c.unit) + '</span><button class="x" onclick="CART.splice(' + i + ',1);renderCart()">✕</button></div>';
+  }).join('') : '<div class="empty">Abhi koi item nahi. Scan karo ya naam se dhoondo.</div>';
+}
+
+async function saveEntry() {
+  var items = CART.filter(function (c) { return c.qty !== 0 && !isNaN(c.qty); }).map(function (c) { return { code: c.code, name: c.name, qty: c.qty }; });
+  if (!items.length) return msg('Pehle item add karo', false);
+  var u = $('fUser').value.trim(); if (!u) { $('fUser').focus(); return msg('Apna naam daalo', false); }
+  localStorage.setItem('vb_user', u);
+  if (!confirm(items.length + ' item save karein?')) return;
+  var b = $('saveBtn'), label = b.textContent; b.disabled = true; b.textContent = 'Saving...';
+  try {
+    var r, v = function (id) { return $(id) ? $(id).value.trim() : ''; };
+    if (MODE === 'dispatch') r = await api('createDispatch', items, u, SUBMIT_ID);
+    if (MODE === 'inward')   r = await api('saveInward', items, v('fSupplier'), v('fBill'), u, SUBMIT_ID);
+    if (MODE === 'wastage')  r = await api('saveWastage', items, v('fReason'), u, SUBMIT_ID);
+    if (MODE === 'return')   r = await api('createReturn', items, v('fReason'), v('fSupplier'), u, SUBMIT_ID);
+    if (MODE === 'adjust')   r = await api('adjust', items, u, SUBMIT_ID);
+    CART = []; renderCart(); newSubmitId();
+    if (r.challans) { msg('✔ Challan ban gaya: ' + r.challans.map(function (c) { return c.challanNo; }).join(', ') + (r.duplicate ? ' (pehle hi save tha)' : ''), true); showChallans(r.challans); }
+    else msg('✔ ' + r.message + (r.duplicate ? ' (pehle hi save tha)' : ''), true);
+  } catch (e) { msg(e.message, false); }
+  b.disabled = false; b.textContent = label;
+  if ($('scan')) $('scan').focus();
+}
+
+/* ===================== CAMERA ===================== */
+var CAM = null, lastCode = '', lastT = 0;
+function startCam() {
+  if (!window.Html5Qrcode) return msg('Camera scanner load nahi hua (internet?)', false);
+  $('camBox').classList.add('open');
+  CAM = new Html5Qrcode('cam');
+  CAM.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 280, height: 130 } }, function (txt) {
+    if (txt === lastCode && Date.now() - lastT < 2500) return;
+    lastCode = txt; lastT = Date.now();
+    try { CAM.pause(true); } catch (e) {}
+    onCode(txt);
+    if (!$('qtyBd').classList.contains('open')) setTimeout(resumeCam, 800);
+  }).catch(function (e) { stopCam(); msg('Camera nahi khula: ' + e, false); });
+}
+function resumeCam() { try { if (CAM) CAM.resume(); } catch (e) {} }
+function stopCam() { if (CAM) { try { CAM.stop().catch(function () {}); } catch (e) {} CAM = null; } $('camBox').classList.remove('open'); }
+
+/* ===================== RECEIVE (counter) ===================== */
+async function vReceive() {
+  $('scrBody').innerHTML = '<div class="empty">Pending challans load ho rahe hain...</div>';
+  try { renderRecv(await api('getPendingReceipts'), 'receiveDispatch'); } catch (e) { $('scrBody').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; }
+}
+async function vRetRecv() {
+  $('scrBody').innerHTML = '<div class="empty">Pending return load ho rahe hain...</div>';
+  try { renderRecv(await api('getPendingReturns', PAGE === 'bakery' ? 'BAKERY' : 'MITHAI'), 'receiveReturn'); } catch (e) { $('scrBody').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; }
+}
+var RECV = [];
+function renderRecv(list, action) {
+  RECV = list;
+  if (!list.length) { $('scrBody').innerHTML = '<div class="empty" style="padding:30px">✔ Koi pending challan nahi hai</div>'; return; }
+  $('scrBody').innerHTML = '<div id="msg" class="msg"></div>' + list.map(function (c, ci) {
+    return '<div class="card"><h3>' + esc(c.challanNo) + ' <span class="tag Pending">Pending</span>' + (c.source === 'BAKERY' ? ' <span class="tag Sent">Bakery</span>' : '') + '</h3>' +
+      '<div class="meta">' + esc(c.date) + ' · ' + esc(c.from) + ' → ' + esc(c.to) + (c.note ? ' · ' + esc(c.note) : '') + '</div>' +
+      '<table><tr><th>Item</th><th class="n">Challan</th><th class="n">Mila</th></tr>' +
+      c.items.map(function (it, i) { return '<tr><td>' + esc(it.name) + (it.unknown ? ' <span style="color:#a00;font-size:11px">⚠ master me nahi</span>' : '') + '</td><td class="n">' + it.qty + '</td><td class="n"><input style="width:84px;text-align:right;padding:6px" type="number" step="any" id="q' + ci + '_' + i + '" value="' + it.qty + '"></td></tr>'; }).join('') +
+      '</table><div class="row" style="margin-top:10px"><input id="u' + ci + '" placeholder="Receive karne wale ka naam" value="' + esc(user()) + '">' +
+      '<button class="btn green small" id="b' + ci + '" onclick="doRecv(' + ci + ',\'' + action + '\')">✔ Receive</button></div></div>';
+  }).join('');
+}
+async function doRecv(ci, action) {
+  var c = RECV[ci], u = $('u' + ci).value.trim();
+  if (!u) return msg('Naam daalo', false);
+  localStorage.setItem('vb_user', u);
+  var q = c.items.map(function (_, i) { return $('q' + ci + '_' + i).value; });
+  var b = $('b' + ci); b.disabled = true; b.textContent = '...';
+  try {
+    var sid = 'rc_' + c.challanNo + '_' + Date.now().toString(36);
+    var r = action === 'receiveDispatch' ? await api('receiveDispatch', c.source, c.challanNo, q, u, sid) : await api('receiveReturn', c.challanNo, q, u, sid);
+    alert('✔ ' + r.message + (r.differences && r.differences.length ? '\n\nFarak:\n' + r.differences.join('\n') : ''));
+    action === 'receiveDispatch' ? vReceive() : vRetRecv();
+  } catch (e) { msg(e.message, false); b.disabled = false; b.textContent = '✔ Receive'; }
+}
+
+/* ===================== STOCK ===================== */
+var STOCK = [], SFILTER = 'ALL';
+async function vStock() {
+  $('scrBody').innerHTML = '<div class="empty">Stock calculate ho raha hai...</div>';
+  try {
+    var r = await api('getStock'); STOCK = r.rows;
+    var um = Object.keys(r.unmappedSales || {});
+    $('scrBody').innerHTML = '<div class="meta" style="font-size:12px;color:var(--soft)">Live: ' + esc(r.at) + ' · Stock = In + Adjust − Sales − Wastage − Return</div>' +
+      '<div class="chips">' + [['ALL', 'Sab'], ['MITHAI', 'Mithai/Namkeen'], ['BAKERY', 'Bakery'], ['OTHER', 'Other']].map(function (f) { return '<span class="chip' + (SFILTER === f[0] ? ' on' : '') + '" onclick="SFILTER=\'' + f[0] + '\';drawStock()">' + f[1] + '</span>'; }).join('') +
+      '<button class="btn light small" onclick="vStock()">⟳ Refresh</button></div>' +
+      '<input id="sq" placeholder="Item dhoondo..." oninput="drawStock()"><div id="stockT" style="overflow-x:auto"></div>' +
+      (um.length ? '<div class="card" style="font-size:12px"><b>⚠ POS ke ye naam match nahi hue</b> (Name_Alias sheet me POS Name → Product Name daalo):<br>' + um.map(function (k) { return esc(k) + ' (' + r.unmappedSales[k] + ')'; }).join(', ') + '</div>' : '');
+    drawStock();
+  } catch (e) { $('scrBody').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; }
+}
+function drawStock() {
+  document.querySelectorAll('.chip').forEach(function (c, i) { c.classList.toggle('on', ['ALL', 'MITHAI', 'BAKERY', 'OTHER'][i] === SFILTER); });
+  var q = ($('sq') ? $('sq').value : '').toLowerCase();
+  var rows = STOCK.filter(function (s) { return (SFILTER === 'ALL' || s.kind === SFILTER) && (!q || s.name.toLowerCase().indexOf(q) !== -1); });
+  var tv = 0; rows.forEach(function (s) { tv += s.value; });
+  $('stockT').innerHTML = '<table><tr><th>Item</th><th class="n">In</th><th class="n">Sales</th><th class="n">Waste</th><th class="n">Return</th><th class="n">Stock</th></tr>' +
+    rows.map(function (s) {
+      return '<tr><td>' + esc(s.name) + (s.returnPending ? '<br><span style="font-size:11px;color:#7a5200">Return pending factory: ' + s.returnPending + '</span>' : '') + '</td><td class="n">' + r(s.stockIn + s.adjust) + '</td><td class="n">' + s.sales + '</td><td class="n">' + s.wastage + '</td><td class="n">' + s.returns +
+        '</td><td class="n" style="font-weight:700;' + (s.stock < 0 ? 'color:#a00' : '') + '">' + s.stock + ' <span style="font-weight:400;font-size:11px">' + esc(s.unit) + '</span></td></tr>';
+    }).join('') + '<tr><th colspan="5">Total value ₹</th><th class="n">' + Math.round(tv).toLocaleString('en-IN') + '</th></tr></table>';
+}
+function r(n) { return Math.round(n * 100) / 100; }
+
+/* ===================== REORDER ===================== */
+async function vReorder() {
+  $('scrBody').innerHTML = '<div class="empty">8 din ka hisaab ho raha hai...</div>';
+  try {
+    var list = await api('generateReorder'), src = {};
+    list.forEach(function (x) { (src[x.source] = src[x.source] || []).push(x); });
+    $('scrBody').innerHTML = '<div class="row noprint"><button class="btn light small" onclick="vReorder()">⟳ Refresh</button><button class="btn acc small" onclick="printReorder()">🖨 Print</button></div><div id="reoT">' +
+      Object.keys(src).map(function (k) {
+        var need = src[k].filter(function (x) { return x.reorder > 0; }).length;
+        return '<h3 style="margin:14px 0 6px;font-family:Fraunces">' + esc(k) + ' <span style="font-size:12px;color:var(--soft)">(' + need + ' mangana hai)</span></h3><div style="overflow-x:auto"><table><tr><th>Item</th><th class="n">Stock</th><th class="n">8d Sale</th><th class="n">8d Waste</th><th class="n">Avg/Din</th><th class="n">Target</th><th class="n">Mangao</th><th></th></tr>' +
+          src[k].map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td class="n">' + x.stock + '</td><td class="n">' + x.sales8 + '</td><td class="n">' + x.waste8 + '</td><td class="n">' + x.avg + '</td><td class="n">' + x.target + '</td><td class="n"><b>' + x.reorder + '</b></td><td><span class="tag ' + x.status + '">' + x.status + '</span></td></tr>'; }).join('') + '</table></div>';
+      }).join('') + '</div>' + (list.length ? '' : '<div class="empty">Abhi data nahi hai (8 din ki sales/wastage chahiye)</div>');
+  } catch (e) { $('scrBody').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; }
+}
+function printReorder() { $('printArea').innerHTML = '<div class="chn"><div class="top"><b>RAGHUVIR SWEETS — VISHRAMBAGH</b>Reorder List · ' + new Date().toLocaleString('en-IN') + '</div>' + $('reoT').innerHTML + '</div>'; $('challanBd').classList.add('open'); }
+
+/* ===================== CHALLANS ===================== */
+var TYPE_LABEL = { DISPATCH: 'Mithai Dispatch', BAKERY_DISPATCH: 'Bakery Dispatch', RETURN_MITHAI: 'Return → Mithai', RETURN_BAKERY: 'Return → Bakery', RETURN_SUPPLIER: 'Return → Supplier' };
+async function vChallans() {
+  $('scrBody').innerHTML = '<div class="empty">Loading...</div>';
+  try {
+    var list = await api('listChallans', PAGE === 'mithai' ? 'MITHAI' : PAGE === 'bakery' ? 'BAKERY' : 'ALL');
+    $('scrBody').innerHTML = list.length ? '<div style="overflow-x:auto"><table><tr><th>Challan</th><th>Type</th><th>Date</th><th class="n">Qty</th><th>Status</th></tr>' +
+      list.map(function (c) { return '<tr style="cursor:pointer" onclick="openChallan(\'' + esc(c.challanNo) + '\')"><td><b>' + esc(c.challanNo) + '</b></td><td>' + (TYPE_LABEL[c.type] || c.type) + '</td><td style="font-size:12px">' + esc(c.date) + '</td><td class="n">' + c.qty + '</td><td><span class="tag ' + esc(String(c.status).split(' ')[0]) + '">' + esc(c.status) + '</span></td></tr>'; }).join('') + '</table></div>'
+      : '<div class="empty">Abhi koi challan nahi</div>';
+  } catch (e) { $('scrBody').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; }
+}
+async function openChallan(no) { try { showChallans([await api('getChallan', no)]); } catch (e) { alert(e.message); } }
+function showChallans(list) {
+  $('printArea').innerHTML = list.filter(Boolean).map(function (c, k) {
+    var tot = 0, title = c.type === 'DISPATCH' || c.type === 'BAKERY_DISPATCH' ? 'DELIVERY CHALLAN' : 'RETURN CHALLAN';
+    return '<div class="chn" style="' + (k ? 'page-break-before:always;margin-top:30px' : '') + '"><div class="top"><b>RAGHUVIR SWEETS &amp; BAKERS</b>' + title + '</div>' +
+      '<table style="margin-bottom:8px"><tr><td><b>Challan No:</b> ' + esc(c.challanNo) + '</td><td><b>Date:</b> ' + esc(c.date) + '</td></tr>' +
+      '<tr><td><b>From:</b> ' + esc(c.from) + '</td><td><b>To:</b> ' + esc(c.to) + '</td></tr>' +
+      (c.note ? '<tr><td colspan="2"><b>Reason:</b> ' + esc(c.note) + '</td></tr>' : '') + '</table>' +
+      '<table><tr><th>#</th><th>Item</th><th class="n">Qty</th><th>Unit</th><th class="n">Rate</th><th class="n">Amount</th><th class="n">Mila</th></tr>' +
+      c.items.map(function (it, i) { var a = (Number(it.qty) || 0) * (it.rate || 0); tot += a; return '<tr><td>' + (i + 1) + '</td><td>' + esc(it.name) + '</td><td class="n">' + it.qty + '</td><td>' + esc(it.unit || '') + '</td><td class="n">' + (it.rate || '') + '</td><td class="n">' + a.toFixed(2) + '</td><td class="n">' + (it.received === '' || it.received == null ? '' : it.received) + '</td></tr>'; }).join('') +
+      '<tr><th colspan="5">Total (' + c.items.length + ' items)</th><th class="n">₹' + tot.toFixed(2) + '</th><th></th></tr></table>' +
+      '<p>Status: <b>' + esc(c.status) + '</b>' + (c.receivedBy ? ' · Received by: ' + esc(c.receivedBy) : '') + '</p>' +
+      '<div class="sign"><span>Bhejne wale ka sign<br>(' + esc(c.createdBy) + ')</span><span>Lene wale ka sign</span></div></div>';
+  }).join('');
+  $('challanBd').classList.add('open');
+}
+function closeChallan() { $('challanBd').classList.remove('open'); if ($('scan')) $('scan').focus(); }
+
+/* ===================== START ===================== */
+(async function () {
+  $('pageTitle').textContent = PAGES[PAGE].title;
+  goMenu();
+  if (API_URL.indexOf('PASTE_') === 0) { alert('App.html me API_URL nahi daala hai!'); return; }
+  try {
+    var r = await api('getItems'); ITEMS = r.items; WLEN = r.weightLen || 4;
+    ITEMS.forEach(function (it) {
+      BYNAME[it.name.toLowerCase()] = it;
+      String(it.code || '').split(',').forEach(function (c) { if (c.trim() && !BYCODE[normCode(c)]) BYCODE[normCode(c)] = it; });
+    });
+    $('pageTitle').textContent = PAGES[PAGE].title + ' · ' + ITEMS.length + ' items loaded';
+  } catch (e) { alert('Product_Master load nahi hua: ' + e.message); }
+})();
+</script>
+</body>
+</html>
