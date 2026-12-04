@@ -38,6 +38,7 @@
   .seg{ display:flex; background:#EFE9DE; border-radius:12px; padding:4px; }
   .seg button{ flex:1; border:0; background:none; padding:11px; border-radius:9px; font-size:15px; font-weight:700; color:var(--soft); cursor:pointer; }
   .seg button.on{ background:#fff; color:var(--acc); box-shadow:0 1px 4px rgba(0,0,0,.1); }
+  .deststep{ border:2px solid var(--acc); }
   .opts{ display:flex; gap:8px; flex-wrap:wrap; }
   .opt{ flex:1 1 120px; padding:13px 10px; border:2px solid var(--acc); background:#fff; color:var(--acc); border-radius:10px; font-size:15px; font-weight:700; cursor:pointer; font-family:inherit; }
   .opt.on{ background:var(--acc); color:#fff; }
@@ -178,8 +179,8 @@ function entryCfg() {
   if (TAB === 'inward') return { kinds: null, note: 'Scan goods bought from outside (namkeen packets, confectionery, cold drinks, snacks...). <b>Goods on a factory dispatch challan must be taken in the "Receive" tab</b> — do not add them here again.', btn: '💾 Save Inward',
     extra: '<div><span class="lbl">Inward date (change for a past entry)</span><input id="fDate" type="date" value="' + todayStr() + '" max="' + todayStr() + '"></div>' +
            '<div class="row"><div><span class="lbl">Supplier (optional)</span><input id="fSup"></div><div><span class="lbl">Bill No (optional)</span><input id="fBill"></div></div>' };
-  if (WRMODE === 'OUTWARD') return { kinds: null, note: 'Send goods out of the counter. Stock is reduced immediately and a challan is created. <b>First select the destination below.</b>', btn: '📤 Outward + Challan',
-    extra: '<div><span class="lbl">Send to</span>' + opts('DEST', ['Ram Mandir', 'Factory']) + '</div>' };
+  if (WRMODE === 'OUTWARD') return { kinds: null, note: 'Send goods out of the counter. Stock is reduced immediately and a challan is created. <b>Step 1: select where to send. Step 2: add items.</b>', btn: '📤 Outward + Challan',
+    destFirst: true };
   if (WRMODE === 'RETURN') return { kinds: null, note: 'Return goods to a party / supplier. Stock is reduced immediately and a challan is created.', btn: '↩ Return + Challan',
     extra: '<div><span class="lbl">Party name *</span><input id="fParty" placeholder="Enter party / supplier name" autocomplete="off"></div>' +
            '<div><span class="lbl">Reason</span>' + opts('REASON', ['Damaged', 'Expired', 'Excess stock', 'Quality issue', 'Other']) + '</div>' };
@@ -195,7 +196,14 @@ function opts(v, list) {
 function pickOpt(v, x) {
   window[v] = x;
   document.querySelectorAll('#o_' + v + ' .opt').forEach(function (b) { b.classList.toggle('on', b.textContent.replace(/^\S+ /, '') === x || b.textContent === x); });
-  if (v === 'DEST') { $('cartLbl').textContent = 'Items → ' + x + ' (' + CART.length + ')'; msg('', true); if (window.innerWidth > 700) $('scan').focus(); }
+  if (v === 'DEST') {
+    if ($('entryArea')) $('entryArea').style.display = '';
+    if ($('destHint')) $('destHint').style.display = 'none';
+    if ($('step2Lbl')) $('step2Lbl').textContent = 'Step 2 — Add items for ' + x;
+    $('cartLbl').textContent = 'Items → ' + x + ' (' + CART.length + ')'; msg('', true);
+    toast((x === 'Factory' ? '🏭 ' : '🏪 ') + x + ' selected — now add items');
+    if (window.innerWidth > 700) $('scan').focus();
+  }
 }
 function vEntry() {
   var c = entryCfg();
@@ -205,7 +213,10 @@ function vEntry() {
   $('view').innerHTML =
     (TAB === 'wr' ? '<div class="seg" style="margin-bottom:14px">' + [['OUTWARD', '📤 Outward'], ['RETURN', '↩ Return'], ['WASTAGE', '🗑 Wastage']].map(function (m) {
       return '<button class="' + (WRMODE === m[0] ? 'on' : '') + '" onclick="setWR(\'' + m[0] + '\')">' + m[1] + '</button>'; }).join('') + '</div>' : '') +
-    '<div class="grid two"><div class="box">' +
+    (c.destFirst ? '<div class="box deststep" style="margin-bottom:14px"><span class="lbl">Step 1 — Send to</span>' + opts('DEST', ['Ram Mandir', 'Factory']) +
+      '<div id="destHint" class="note" style="' + (DEST ? 'display:none' : '') + '">👆 Select <b>Ram Mandir</b> or <b>Factory</b> first. Then you can scan / add items.</div></div>' : '') +
+    '<div class="grid two" id="entryArea" style="' + (c.destFirst && !DEST ? 'display:none' : '') + '"><div class="box">' +
+      (c.destFirst ? '<span class="lbl" id="step2Lbl">Step 2 — Add items for ' + esc(DEST || '') + '</span>' : '') +
       '<div class="note">' + c.note + '</div>' +
       '<div class="scanbox"><b>⚡ Scan barcode</b> <span id="btState" class="bt">🔵 Bluetooth scanner ready — scan anytime</span><div class="row" style="margin-top:8px"><input id="scan" placeholder="Tap here and scan" autocomplete="off" enterkeyhint="done">' +
       '<button class="btn acc sm" onclick="startCam()">📷</button><button class="btn light sm" title="Item list update" onclick="toast(\'🔄 Updating...\');refreshItems().then(function(){toast(\'✔ \' + ITEMS.length + \' items\')})">🔄</button></div></div>' +
@@ -440,6 +451,7 @@ function kbFire() {
   // remove the scanned characters if they were typed into a text box
   if (tgt && typeof tgt.value === 'string' && tgt.value.slice(-code.length) === code) tgt.value = tgt.value.slice(0, -code.length);
   if (!$('scan')) { toast('Open Inward / Outward / Return / Wastage to scan'); return; }
+  if ($('entryArea') && $('entryArea').style.display === 'none') { beep(false); toast('Select Ram Mandir or Factory first'); return; }
   if ($('qtyBd').classList.contains('open')) {
     var q = parseFloat($('popQty').value);
     if (!isNaN(q) && q > 0) confirmQty(); else closeQty();
