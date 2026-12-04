@@ -49,6 +49,7 @@
   .rhd{ display:none; text-align:center; font-weight:700; font-size:15px; margin-bottom:6px; }
   .tw{ overflow-x:auto; } .rt{ min-width:720px; } .rt th{ position:sticky; top:0; background:var(--navy); color:#fff; } .rt tfoot th{ background:#EFE9DE; color:var(--text); }
   .rt td small{ color:var(--soft); } .rt tr.neg td{ background:#F8D3C9; }
+  .tag.src{ background:#FCE4D6; color:#A63C19; } .tag.src.bk{ background:#EDE0D0; color:#7A4A21; } .card.cbk{ border-left:4px solid #7A4A21; }
   .opts{ display:flex; gap:8px; flex-wrap:wrap; }
   .opt{ flex:1 1 120px; padding:13px 10px; border:2px solid var(--acc); background:#fff; color:var(--acc); border-radius:10px; font-size:15px; font-weight:700; cursor:pointer; font-family:inherit; }
   .opt.on{ background:var(--acc); color:#fff; }
@@ -425,10 +426,11 @@ async function vReceive() {
   catch (e) { $('view').innerHTML = '<div class="msg err">' + esc(e.message) + '</div><div style="text-align:center;margin-top:10px"><button class="btn light sm" onclick="vReceive()">⟳ Retry</button></div>'; }
 }
 function drawRecv() {
-  var head = '<div class="row" style="margin-bottom:12px"><div class="note">' + (TAB === 'receive' ? 'Goods dispatched by the Mithai factory (loaded automatically from the Mithai sheet). Bakery goods are received through the Bakery link.' : 'Goods sent from the Vishrambagh counter to the factory. On receive, the Return tab in the Mithai sheet is also marked Received.') + '</div><button class="btn light sm" onclick="vReceive()">⟳ Refresh</button></div><div id="msg" class="msg"></div>';
+  var head = '<div class="row" style="margin-bottom:12px"><div class="note">' + (TAB === 'receive' ? 'Mithai and Bakery dispatches for Vishrambagh — loaded automatically. Check the received qty and tap Receive. (Bakery challans received here are also marked Received in the bakery system.)' : 'Goods sent from the Vishrambagh counter to the factory. On receive, the Return tab in the Mithai sheet is also marked Received.') + '</div><button class="btn light sm" onclick="vReceive()">⟳ Refresh</button></div><div id="msg" class="msg"></div>';
   if (!RECV.length) { $('view').innerHTML = head + '<div class="empty" style="padding:40px">✔ No pending challans</div>'; return; }
   $('view').innerHTML = head + '<div class="cards">' + RECV.map(function (c, ci) {
-    return '<div class="card"><h3>' + esc(c.challanNo) + ' <span class="tag">Pending</span></h3><div class="meta">' + esc(c.date) + ' · ' + esc(c.from) + ' → ' + esc(c.to) + (c.note ? ' · ' + esc(c.note) : '') + '</div>' +
+    var src = c.source === 'BAKERY' || String(c.challanNo).indexOf('BK-') === 0 ? '<span class="tag src bk">🍞 Bakery</span>' : (TAB === 'receive' ? '<span class="tag src mi">🍬 Mithai</span>' : '');
+    return '<div class="card' + (src.indexOf(' bk') !== -1 ? ' cbk' : '') + '"><h3>' + esc(c.challanNo) + ' ' + src + ' <span class="tag">Pending</span></h3><div class="meta">' + esc(c.date) + ' · ' + esc(c.from) + ' → ' + esc(c.to) + (c.note ? ' · ' + esc(c.note) : '') + '</div>' +
       '<table><tr><th>Item</th><th class="n">Challan Qty</th><th class="n">Received</th></tr>' +
       c.items.map(function (it, i) { return '<tr><td>' + esc(it.name) + '</td><td class="n">' + it.qty + '</td><td class="n"><input style="width:78px;text-align:right;padding:7px" type="number" step="any" inputmode="decimal" id="q' + ci + '_' + i + '" value="' + it.qty + '"></td></tr>'; }).join('') +
       '</table><div class="row" style="margin-top:10px"><input id="u' + ci + '" placeholder="Your name" value="' + esc(user()) + '"><button class="btn green sm" id="b' + ci + '" onclick="doRecv(' + ci + ')">✔ Receive</button></div>' +
@@ -515,8 +517,8 @@ function previewRecv(ci) {
 }
 function showChallans(list) {
   $('printArea').innerHTML = list.map(function (c, k) {
-    var recd = c.receivedBy && c.status !== 'Pending', isMithai = String(c.challanNo).indexOf('MD-') === 0;
-    var tot = 0, title = c.type === 'DISPATCH' ? (recd ? (isMithai ? 'MITHAI RECEIVE CHALLAN' : 'RECEIVE CHALLAN') : (isMithai ? 'MITHAI DISPATCH CHALLAN' : 'DELIVERY CHALLAN'))
+    var recd = c.receivedBy && c.status !== 'Pending', isMithai = String(c.challanNo).indexOf('MD-') === 0, isBakery = String(c.challanNo).indexOf('BK-') === 0;
+    var tot = 0, title = c.type === 'DISPATCH' ? (recd ? (isMithai ? 'MITHAI RECEIVE CHALLAN' : isBakery ? 'BAKERY RECEIVE CHALLAN' : 'RECEIVE CHALLAN') : (isMithai ? 'MITHAI DISPATCH CHALLAN' : isBakery ? 'BAKERY DISPATCH CHALLAN' : 'DELIVERY CHALLAN'))
       : (c.type === 'OUTWARD' || String(c.challanNo).indexOf('CH-O') === 0) ? (recd && c.type === 'RETURN' ? 'FACTORY RECEIVE CHALLAN' : 'OUTWARD CHALLAN') : (recd && c.type === 'RETURN' ? 'RETURN RECEIVE CHALLAN' : 'RETURN CHALLAN');
     return '<div class="chn" style="' + (k ? 'page-break-before:always;margin-top:28px' : '') + '"><div class="hd"><b>RAGHUVIR SWEETS &amp; BAKERS</b>' + title + '</div>' +
       '<table style="margin-bottom:8px"><tr><td><b>Challan No:</b> ' + esc(c.challanNo) + '</td><td><b>Date:</b> ' + esc(c.date) + '</td></tr><tr><td><b>From:</b> ' + esc(c.from) + '</td><td><b>To:</b> ' + esc(c.to) + '</td></tr>' +
@@ -524,7 +526,7 @@ function showChallans(list) {
       '<table><tr><th>#</th><th>Item</th><th class="n">Qty</th><th>Unit</th><th class="n">Rate</th><th class="n">Amount</th><th class="n">Received</th></tr>' +
       c.items.map(function (it, i) { var a = (Number(it.qty) || 0) * (it.rate || 0); tot += a; return '<tr><td>' + (i + 1) + '</td><td>' + esc(it.name) + '</td><td class="n">' + it.qty + '</td><td>' + esc(it.unit) + '</td><td class="n">' + (it.rate || '') + '</td><td class="n">' + a.toFixed(2) + '</td><td class="n">' + (it.received === '' || it.received == null ? '' : it.received) + '</td></tr>'; }).join('') +
       '<tr><th colspan="5">Total (' + c.items.length + ' items)</th><th class="n">₹' + tot.toFixed(2) + '</th><th></th></tr></table>' + '<p>Status: <b>' + esc(c.status || '') + '</b>' + (c.receivedBy ? ' · Received by: ' + esc(c.receivedBy) : '') + (c.receivedAt ? ' · Received at: ' + esc(c.receivedAt) : '') + (c.dispatchTime ? '<br>Dispatched at: ' + esc(c.dispatchTime) : '') + '</p>' +
-      '<div class="sign"><span>Sender signature<br>(' + esc(isMithai ? 'Mithai Factory' : c.createdBy) + ')</span><span>Receiver signature' + (c.receivedBy ? '<br>(' + esc(c.receivedBy) + ')' : '') + '</span></div></div>';
+      '<div class="sign"><span>Sender signature<br>(' + esc(isMithai ? 'Mithai Factory' : isBakery ? 'Bakery Factory' : c.createdBy) + ')</span><span>Receiver signature' + (c.receivedBy ? '<br>(' + esc(c.receivedBy) + ')' : '') + '</span></div></div>';
   }).join('');
   $('challanBd').classList.add('open');
 }
