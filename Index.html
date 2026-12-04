@@ -110,7 +110,7 @@ function api(action) {
   var args = Array.prototype.slice.call(arguments, 1);
   return new Promise(function (res, rej) {
     var cb = '__cb' + (++_n) + '_' + Date.now(), s = document.createElement('script');
-    var t = setTimeout(function () { done(); rej(new Error('Server se jawab nahi aaya, dobara try karo')); }, 90000);
+    var t = setTimeout(function () { done(); rej(new Error('No response from server, please try again')); }, 90000);
     function done() { clearTimeout(t); delete window[cb]; s.remove(); }
     window[cb] = function (r) { done(); r.ok ? res(r.result) : rej(new Error(r.error)); };
     s.onerror = function () { done(); rej(new Error('Network error / API_URL galat')); };
@@ -123,7 +123,7 @@ function api(action) {
 var PAGE = (new URLSearchParams(location.search).get('page') || 'counter').toLowerCase();
 var PAGES = {
   counter: { title: 'Vishrambagh Counter', color: '--terra', tabs: [['receive', '📥 Receive'], ['inward', '📦 Inward'], ['wr', '📤 Outward / Return / Wastage']] },
-  mithai:  { title: 'Mithai & Namkeen Factory', color: '--terra', tabs: [['retrecv', '↩ Vishrambagh se aaya maal (Receive)']] }
+  mithai:  { title: 'Mithai & Namkeen Factory', color: '--terra', tabs: [['retrecv', '↩ Receive from Vishrambagh']] }
 };
 if (!PAGES[PAGE]) PAGE = 'counter';
 
@@ -140,7 +140,7 @@ function normCode(c) { var s = String(c || '').replace(/[\s\$#&£₤'"]/g, ''); 
 function beep(ok) { try { var a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(); o.frequency.value = ok ? 1300 : 280; o.connect(a.destination); o.start(); setTimeout(function () { o.stop(); a.close(); }, ok ? 100 : 450); } catch (e) {} if (navigator.vibrate) navigator.vibrate(ok ? 50 : [80, 60, 80]); }
 var KIND = { M: 'Mithai/Namkeen', B: 'Bakery', O: 'Other material' };
 
-/* ============ ITEMS: phone me save (fast load) ============ */
+/* ============ ITEMS: cached on the phone (fast load) ============ */
 function setItems(r) {
   WLEN = r.wlen || 4; WDEC = (r.wdec === 0 || r.wdec) ? r.wdec : 3; BYCODE = {}; BYNAME = {};
   ITEMS = r.items.map(function (a) { return { code: a[0], name: a[1], group: a[2], unit: a[3], kind: a[4] }; });
@@ -158,7 +158,7 @@ function loadItems() {
 function refreshItems() {
   LAST_REFRESH = Date.now();
   return api('getItems').then(function (r) { setItems(r); try { localStorage.setItem('vb_items', JSON.stringify(r)); } catch (e) {} return true; })
-    .catch(function (e) { if (!ITEMS.length) alert('Items load nahi hue: ' + e.message); return false; });
+    .catch(function (e) { if (!ITEMS.length) alert('Could not load items: ' + e.message); return false; });
 }
 
 /* ============ TABS ============ */
@@ -174,18 +174,18 @@ function openTab(t) {
 /* ============ ENTRY SCREENS (Inward / Dispatch / Wastage-Return) ============ */
 function entryCfg() {
   if (TAB === 'dispatch') return { kinds: ['M'], note: 'From <b>Mithai Factory</b> → To <b>Vishrambagh</b>. Sirf Mithai/Namkeen items.', btn: '🚚 Dispatch + Challan' };
-  if (TAB === 'inward') return { kinds: null, note: 'Bahar se aaya maal (namkeen packet, confectionery, cold drink, snacks...) scan karo. <b>Factory ke Dispatch challan wala maal "Receive" tab se lo</b>, yahan dobara mat daalo.', btn: '💾 Save Inward',
-    extra: '<div><span class="lbl">Inward ki date (purani entry ho to badlo)</span><input id="fDate" type="date" value="' + todayStr() + '" max="' + todayStr() + '"></div>' +
+  if (TAB === 'inward') return { kinds: null, note: 'Scan goods bought from outside (namkeen packets, confectionery, cold drinks, snacks...). <b>Goods on a factory dispatch challan must be taken in the "Receive" tab</b> — do not add them here again.', btn: '💾 Save Inward',
+    extra: '<div><span class="lbl">Inward date (change for a past entry)</span><input id="fDate" type="date" value="' + todayStr() + '" max="' + todayStr() + '"></div>' +
            '<div class="row"><div><span class="lbl">Supplier (optional)</span><input id="fSup"></div><div><span class="lbl">Bill No (optional)</span><input id="fBill"></div></div>' };
-  if (WRMODE === 'OUTWARD') return { kinds: null, note: 'Counter se maal bahar bhejo. Stock turant minus hoga aur challan banega. <b>Pehle neeche se jagah chuno.</b>', btn: '📤 Outward + Challan',
-    extra: '<div><span class="lbl">Kahan bhejna hai?</span>' + opts('DEST', ['Ram Mandir', 'Factory']) + '</div>' };
-  if (WRMODE === 'RETURN') return { kinds: null, note: 'Party / supplier ko maal wapas. Stock turant minus hoga aur challan banega.', btn: '↩ Return + Challan',
-    extra: '<div><span class="lbl">Party ka naam *</span><input id="fParty" placeholder="Party / supplier ka naam likho" autocomplete="off"></div>' +
-           '<div><span class="lbl">Reason</span>' + opts('REASON', ['Kharab', 'Expiry', 'Extra stock', 'Quality issue', 'Other']) + '</div>' };
-  return { kinds: null, note: 'Kharab / expiry / toot-phoot. Stock turant minus hoga.', btn: '🗑 Save Wastage',
-    extra: '<div><span class="lbl">Reason</span>' + opts('REASON', ['Kharab', 'Expiry', 'Toot-phoot', 'Sample / Testing', 'Other']) + '</div>' };
+  if (WRMODE === 'OUTWARD') return { kinds: null, note: 'Send goods out of the counter. Stock is reduced immediately and a challan is created. <b>First select the destination below.</b>', btn: '📤 Outward + Challan',
+    extra: '<div><span class="lbl">Send to</span>' + opts('DEST', ['Ram Mandir', 'Factory']) + '</div>' };
+  if (WRMODE === 'RETURN') return { kinds: null, note: 'Return goods to a party / supplier. Stock is reduced immediately and a challan is created.', btn: '↩ Return + Challan',
+    extra: '<div><span class="lbl">Party name *</span><input id="fParty" placeholder="Enter party / supplier name" autocomplete="off"></div>' +
+           '<div><span class="lbl">Reason</span>' + opts('REASON', ['Damaged', 'Expired', 'Excess stock', 'Quality issue', 'Other']) + '</div>' };
+  return { kinds: null, note: 'Damaged / expired / broken goods. Stock is reduced immediately.', btn: '🗑 Save Wastage',
+    extra: '<div><span class="lbl">Reason</span>' + opts('REASON', ['Damaged', 'Expired', 'Broken', 'Sample / Testing', 'Other']) + '</div>' };
 }
-// Button-style options (dropdown nahi). v = 'DEST' ya 'REASON'
+// Button-style options (no dropdown). v = 'DEST' or 'REASON'
 function opts(v, list) {
   return '<div class="opts" id="o_' + v + '">' + list.map(function (x) {
     return '<button type="button" class="opt' + (window[v] === x ? ' on' : '') + '" onclick="pickOpt(\'' + v + '\',\'' + x + '\')">' + (v === 'DEST' ? (x === 'Factory' ? '🏭 ' : '🏪 ') : '') + x + '</button>';
@@ -206,12 +206,12 @@ function vEntry() {
       return '<button class="' + (WRMODE === m[0] ? 'on' : '') + '" onclick="setWR(\'' + m[0] + '\')">' + m[1] + '</button>'; }).join('') + '</div>' : '') +
     '<div class="grid two"><div class="box">' +
       '<div class="note">' + c.note + '</div>' +
-      '<div class="scanbox"><b>⚡ Barcode scan karo</b><div class="row" style="margin-top:8px"><input id="scan" placeholder="Yahan click karke scan karo" autocomplete="off" enterkeyhint="done">' +
+      '<div class="scanbox"><b>⚡ Scan barcode</b><div class="row" style="margin-top:8px"><input id="scan" placeholder="Tap here and scan" autocomplete="off" enterkeyhint="done">' +
       '<button class="btn acc sm" onclick="startCam()">📷</button><button class="btn light sm" title="Item list update" onclick="toast(\'🔄 Updating...\');refreshItems().then(function(){toast(\'✔ \' + ITEMS.length + \' items\')})">🔄</button></div></div>' +
-      '<div class="srch"><span class="lbl">Ya naam se dhoondo</span><input id="search" placeholder="🔍 Item ka naam likho..." autocomplete="off" autocorrect="off" spellcheck="false"><div id="sugg" class="sugg"></div></div>' +
+      '<div class="srch"><span class="lbl">Or search by name</span><input id="search" placeholder="🔍 Type item name..." autocomplete="off" autocorrect="off" spellcheck="false"><div id="sugg" class="sugg"></div></div>' +
     '</div><div class="box">' +
       '<div><span class="lbl" id="cartLbl">Items</span><div id="cart" class="cart"></div></div>' + (c.extra || '') +
-      '<div><span class="lbl">Aapka naam</span><input id="fUser" value="' + esc(user()) + '"></div>' +
+      '<div><span class="lbl">Your name</span><input id="fUser" value="' + esc(user()) + '"></div>' +
       '<button class="btn acc" id="saveBtn" onclick="saveEntry()">' + c.btn + '</button><div id="msg" class="msg"></div>' +
     '</div></div>';
   var sc = $('scan');
@@ -224,8 +224,8 @@ function vEntry() {
   renderCart();
   if (window.innerWidth > 700) sc.focus();
 }
-function setWR(m) { if (m === WRMODE) return; if (CART.length && !confirm('List khali ho jayegi. Badlein?')) return; WRMODE = m; DEST = ''; REASON = ''; CART = []; newSid(); vEntry(); }
-/* ---- Naam se dhoondo: apna dropdown (mobile + computer dono me same) ---- */
+function setWR(m) { if (m === WRMODE) return; if (CART.length && !confirm('The item list will be cleared. Switch?')) return; WRMODE = m; DEST = ''; REASON = ''; CART = []; newSid(); vEntry(); }
+/* ---- Search by name: custom dropdown (same on mobile and desktop) ---- */
 var SUGG = [];
 function showSugg() {
   var q = $('search').value.trim().toLowerCase(), k = entryCfg().kinds, words = q.split(/\s+/).filter(String);
@@ -238,20 +238,20 @@ function showSugg() {
   if (q) SUGG.sort(function (a, b) { return (a.name.toLowerCase().indexOf(q) === 0 ? 0 : 1) - (b.name.toLowerCase().indexOf(q) === 0 ? 0 : 1); });
   $('sugg').innerHTML = SUGG.length ? SUGG.map(function (it, i) {
     return '<div class="sg" onmousedown="event.preventDefault()" onclick="pickSugg(' + i + ')"><b>' + esc(it.name) + '</b><span>' + esc(it.group || KIND[it.kind]) + (it.code ? ' · ' + esc(it.code) : '') + (it.unit ? ' · ' + esc(it.unit) : '') + '</span></div>';
-  }).join('') : '<div class="sg"><span>Koi item nahi mila</span></div>';
+  }).join('') : '<div class="sg"><span>No item found</span></div>';
   $('sugg').style.display = 'block';
 }
 function hideSugg() { if ($('sugg')) $('sugg').style.display = 'none'; }
 function pickSugg(i) { var it = SUGG[i]; if (!it) return; $('search').value = ''; hideSugg(); $('search').blur(); if (allowed(it)) askQty(it); }
 function allowed(it) {
   if (TAB === 'wr' && WRMODE === 'OUTWARD') {
-    if (!DEST) { beep(false); msg('Pehle chuno: 🏪 Ram Mandir ya 🏭 Factory', false); toast('Pehle Ram Mandir / Factory chuno'); return false; }
-    if (DEST === 'Factory' && it.kind === 'B') { beep(false); msg(esc(it.name) + ' Bakery item hai — factory ko Bakery wale link se bhejo', false); return false; }
+    if (!DEST) { beep(false); msg('First select: 🏪 Ram Mandir or 🏭 Factory', false); toast('Select Ram Mandir / Factory first'); return false; }
+    if (DEST === 'Factory' && it.kind === 'B') { beep(false); msg(esc(it.name) + ' is a bakery item — send it to the factory through the Bakery link', false); return false; }
   }
   var k = entryCfg().kinds;
   if (!k || k.indexOf(it.kind) !== -1) return true;
   beep(false);
-  msg(esc(it.name) + ' (' + KIND[it.kind] + ') yahan nahi chalega' + (it.kind === 'B' && TAB === 'wr' ? ' — Bakery return Bakery link se karo' : ''), false);
+  msg(esc(it.name) + ' (' + KIND[it.kind] + ') is not allowed here' + (it.kind === 'B' && TAB === 'wr' ? ' — bakery returns go through the Bakery link' : ''), false);
   return false;
 }
 function onCode(raw, retried) {
@@ -264,9 +264,9 @@ function onCode(raw, retried) {
     var it2 = BYCODE[normCode(code.substring(0, WLEN))], w = Math.round(parseInt(rest, 10) / Math.pow(10, WDEC) * 1000) / 1000;
     if (it2 && w > 0) { if (allowed(it2)) { beep(true); addCart(it2, w); toast('➕ ' + it2.name + ' — ' + w.toFixed(3) + ' ' + (it2.unit || 'kg')); } return; }
   }
-  if (!retried && Date.now() - LAST_REFRESH > 30000) { toast('🔄 Naya item? list update ho rahi hai...'); refreshItems().then(function () { onCode(code, true); }); return; }
-  beep(false); toast('❌ Code nahi mila: ' + code);
-  msg('Code <b>' + esc(code) + '</b> Product_Master me nahi mila. Product_Master ke "User Defined Code" me ye code daalo.', false);
+  if (!retried && Date.now() - LAST_REFRESH > 30000) { toast('🔄 New item? Updating list...'); refreshItems().then(function () { onCode(code, true); }); return; }
+  beep(false); toast('❌ Code not found: ' + code);
+  msg('Code <b>' + esc(code) + '</b> was not found in Product_Master. Add it to the item\'s "User Defined Code" in the Master sheet.', false);
 }
 function askQty(it) {
   PEND = it; $('popName').textContent = it.name;
@@ -284,19 +284,19 @@ function addCart(it, q) {
 }
 function renderCart() {
   $('cartLbl').textContent = 'Items' + (TAB === 'wr' && WRMODE === 'OUTWARD' && DEST ? ' → ' + DEST : '') + ' (' + CART.length + ')';
-  if ($('camInfo')) $('camInfo').textContent = CART.length ? CART.length + ' item list me · scan karte raho' : 'Barcode camera ke saamne rakho';
+  if ($('camInfo')) $('camInfo').textContent = CART.length ? CART.length + ' items in list · keep scanning' : 'Hold the barcode in front of the camera';
   $('cart').innerHTML = CART.length ? CART.map(function (c, i) {
     return '<div class="ci"><div class="nm"><b>' + esc(c.name) + '</b><span>' + KIND[c.kind] + (c.code ? ' · ' + esc(c.code) : '') + '</span></div>' +
       '<input type="number" step="any" inputmode="decimal" value="' + c.qty + '" onchange="CART[' + i + '].qty=parseFloat(this.value)||0">' +
       '<span style="font-size:11px;width:26px">' + esc(c.unit) + '</span><button class="x" onclick="CART.splice(' + i + ',1);renderCart()">✕</button></div>';
-  }).join('') : '<div class="empty">Abhi koi item nahi. Scan karo ya naam se dhoondo.</div>';
+  }).join('') : '<div class="empty">No items yet. Scan or search by name.</div>';
 }
 async function saveEntry() {
   var items = CART.filter(function (c) { return c.qty > 0; }).map(function (c) { return { code: c.code, name: c.name, qty: c.qty }; });
-  if (!items.length) return msg('Pehle item add karo', false);
-  var u = $('fUser').value.trim(); if (!u) { $('fUser').focus(); return msg('Apna naam daalo', false); }
+  if (!items.length) return msg('Add at least one item first', false);
+  var u = $('fUser').value.trim(); if (!u) { $('fUser').focus(); return msg('Please enter your name', false); }
   localStorage.setItem('vb_user', u);
-  if (!confirm(items.length + ' item save karein?' + (TAB === 'inward' && $('fDate') && $('fDate').value !== todayStr() ? '\n\nDate: ' + $('fDate').value + ' (purani date)' : ''))) return;
+  if (!confirm('Save ' + items.length + ' items?' + (TAB === 'inward' && $('fDate') && $('fDate').value !== todayStr() ? '\n\nDate: ' + $('fDate').value + ' (past date)' : ''))) return;
   var b = $('saveBtn'), label = b.textContent; b.disabled = true; b.textContent = 'Saving...';
   var v = function (id) { return $(id) ? $(id).value.trim() : ''; };
   try {
@@ -304,8 +304,8 @@ async function saveEntry() {
     if (TAB === 'dispatch') r = await api('createDispatch', items, u, SID);
     else if (TAB === 'inward') r = await api('saveInward', items, v('fSup'), v('fBill'), u, SID, v('fDate'));
     else {
-      if (WRMODE === 'OUTWARD' && !DEST) throw new Error('Ram Mandir ya Factory chuno');
-      if (WRMODE === 'RETURN' && !v('fParty')) { $('fParty').focus(); throw new Error('Party ka naam daalo'); }
+      if (WRMODE === 'OUTWARD' && !DEST) throw new Error('Select Ram Mandir or Factory');
+      if (WRMODE === 'RETURN' && !v('fParty')) { $('fParty').focus(); throw new Error('Please enter the party name'); }
       r = await api('saveOut', WRMODE, items, { dest: DEST, party: v('fParty'), reason: REASON }, u, SID);
     }
     CART = []; renderCart(); newSid(); if ($('fParty')) $('fParty').value = '';
@@ -315,15 +315,15 @@ async function saveEntry() {
   b.disabled = false; b.textContent = label;
 }
 
-/* ============ CAMERA: bina ruke scan (native detector = fast, warna html5-qrcode) ============ */
+/* ============ CAMERA: continuous scan (native detector = fast, else html5-qrcode) ============ */
 var lastC = '', lastT = 0, candC = '', candN = 0;
 function loadLib(cb) {
   if (window.Html5Qrcode) return cb();
   var s = document.createElement('script'); s.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
-  s.onload = cb; s.onerror = function () { stopCam(); msg('Camera scanner load nahi hua', false); }; document.head.appendChild(s);
+  s.onload = cb; s.onerror = function () { stopCam(); msg('Camera scanner could not load', false); }; document.head.appendChild(s);
 }
-// Har detection yahan aata hai. Qty popup khula ho to ignore; same code 2 baar padhe tabhi maano (galat read se bachav);
-// same item 2.5 sec ke andar dobara nahi.
+// Every detection comes here. Ignored while the qty popup is open; a code is accepted only after 2 identical reads;
+// the same code is not accepted again within 2.5 seconds.
 function camHit(txt) {
   txt = String(txt || '').trim(); if (!txt || $('qtyBd').classList.contains('open')) return;
   if (txt === candC) candN++; else { candC = txt; candN = 1; }
@@ -334,7 +334,7 @@ function camHit(txt) {
 }
 async function startCam() {
   if (CAM) return;
-  $('camBox').classList.add('open'); $('cam').innerHTML = '<div class="empty" style="color:#fff">Camera khul raha hai...</div>';
+  $('camBox').classList.add('open'); $('cam').innerHTML = '<div class="empty" style="color:#fff">Opening camera...</div>';
   if ('BarcodeDetector' in window) {
     try {
       var det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'upc_a', 'upc_e', 'itf', 'codabar'] });
@@ -357,7 +357,7 @@ async function startCam() {
     var h = new Html5Qrcode('cam', { formatsToSupport: [F.EAN_13, F.EAN_8, F.CODE_128, F.CODE_39, F.UPC_A, F.UPC_E, F.ITF, F.CODABAR], experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false });
     CAM = { native: false, h: h };
     h.start({ facingMode: 'environment' }, { fps: 15, qrbox: function (w, hh) { return { width: Math.floor(w * 0.85), height: Math.floor(Math.min(hh * 0.4, 180)) }; } }, camHit, function () {})
-      .catch(function (e) { stopCam(); msg('Camera nahi khula: ' + e, false); });
+      .catch(function (e) { stopCam(); msg('Could not open camera: ' + e, false); });
   });
 }
 function stopCam() {
@@ -374,29 +374,29 @@ function stopCam() {
 var RECV = [];
 async function vReceive() {
   document.documentElement.style.setProperty('--acc', 'var(--green)'); document.documentElement.style.setProperty('--acc-s', 'var(--green-s)');
-  $('view').innerHTML = '<div class="empty">Pending challan load ho rahe hain...</div>';
+  $('view').innerHTML = '<div class="empty">Loading pending challans...</div>';
   try { RECV = await api(TAB === 'receive' ? 'getPendingDispatch' : 'getPendingReturns'); drawRecv(); }
-  catch (e) { $('view').innerHTML = '<div class="msg err">' + esc(e.message) + '</div><div style="text-align:center;margin-top:10px"><button class="btn light sm" onclick="vReceive()">⟳ Dobara</button></div>'; }
+  catch (e) { $('view').innerHTML = '<div class="msg err">' + esc(e.message) + '</div><div style="text-align:center;margin-top:10px"><button class="btn light sm" onclick="vReceive()">⟳ Retry</button></div>'; }
 }
 function drawRecv() {
-  var head = '<div class="row" style="margin-bottom:12px"><div class="note">' + (TAB === 'receive' ? 'Mithai factory ke Dispatch se aaya maal (Mithai sheet se apne aap). Bakery ka receive Bakery link se hota hai.' : 'Vishrambagh counter se Factory ko bheja gaya maal. Receive karte hi Mithai sheet ke Return tab me bhi Received ho jayega.') + '</div><button class="btn light sm" onclick="vReceive()">⟳ Refresh</button></div><div id="msg" class="msg"></div>';
-  if (!RECV.length) { $('view').innerHTML = head + '<div class="empty" style="padding:40px">✔ Koi pending challan nahi hai</div>'; return; }
+  var head = '<div class="row" style="margin-bottom:12px"><div class="note">' + (TAB === 'receive' ? 'Goods dispatched by the Mithai factory (loaded automatically from the Mithai sheet). Bakery goods are received through the Bakery link.' : 'Goods sent from the Vishrambagh counter to the factory. On receive, the Return tab in the Mithai sheet is also marked Received.') + '</div><button class="btn light sm" onclick="vReceive()">⟳ Refresh</button></div><div id="msg" class="msg"></div>';
+  if (!RECV.length) { $('view').innerHTML = head + '<div class="empty" style="padding:40px">✔ No pending challans</div>'; return; }
   $('view').innerHTML = head + '<div class="cards">' + RECV.map(function (c, ci) {
     return '<div class="card"><h3>' + esc(c.challanNo) + ' <span class="tag">Pending</span></h3><div class="meta">' + esc(c.date) + ' · ' + esc(c.from) + ' → ' + esc(c.to) + (c.note ? ' · ' + esc(c.note) : '') + '</div>' +
-      '<table><tr><th>Item</th><th class="n">Challan</th><th class="n">Mila</th></tr>' +
+      '<table><tr><th>Item</th><th class="n">Challan Qty</th><th class="n">Received</th></tr>' +
       c.items.map(function (it, i) { return '<tr><td>' + esc(it.name) + '</td><td class="n">' + it.qty + '</td><td class="n"><input style="width:78px;text-align:right;padding:7px" type="number" step="any" inputmode="decimal" id="q' + ci + '_' + i + '" value="' + it.qty + '"></td></tr>'; }).join('') +
-      '</table><div class="row" style="margin-top:10px"><input id="u' + ci + '" placeholder="Aapka naam" value="' + esc(user()) + '"><button class="btn green sm" id="b' + ci + '" onclick="doRecv(' + ci + ')">✔ Receive</button></div></div>';
+      '</table><div class="row" style="margin-top:10px"><input id="u' + ci + '" placeholder="Your name" value="' + esc(user()) + '"><button class="btn green sm" id="b' + ci + '" onclick="doRecv(' + ci + ')">✔ Receive</button></div></div>';
   }).join('') + '</div>';
 }
 async function doRecv(ci) {
-  var c = RECV[ci], u = $('u' + ci).value.trim(); if (!u) return msg('Naam daalo', false);
+  var c = RECV[ci], u = $('u' + ci).value.trim(); if (!u) return msg('Please enter your name', false);
   localStorage.setItem('vb_user', u);
   var q = c.items.map(function (_, i) { return $('q' + ci + '_' + i).value; });
   var b = $('b' + ci); b.disabled = true; b.textContent = '...';
   try {
     var r = await api(TAB === 'receive' ? 'receiveDispatch' : 'receiveReturn', c.challanNo, q, u, 'rc_' + c.challanNo + '_' + Date.now().toString(36));
     toast('✔ ' + r.message);
-    if (r.differences && r.differences.length) alert('Farak:\n' + r.differences.join('\n'));
+    if (r.differences && r.differences.length) alert('Differences:\n' + r.differences.join('\n'));
     RECV.splice(ci, 1); drawRecv();
   } catch (e) { msg(e.message, false); b.disabled = false; b.textContent = '✔ Receive'; }
 }
@@ -408,10 +408,10 @@ function showChallans(list) {
     return '<div class="chn" style="' + (k ? 'page-break-before:always;margin-top:28px' : '') + '"><div class="hd"><b>RAGHUVIR SWEETS &amp; BAKERS</b>' + title + '</div>' +
       '<table style="margin-bottom:8px"><tr><td><b>Challan No:</b> ' + esc(c.challanNo) + '</td><td><b>Date:</b> ' + esc(c.date) + '</td></tr><tr><td><b>From:</b> ' + esc(c.from) + '</td><td><b>To:</b> ' + esc(c.to) + '</td></tr>' +
       (c.note ? '<tr><td colspan="2"><b>Reason:</b> ' + esc(c.note) + '</td></tr>' : '') + '</table>' +
-      '<table><tr><th>#</th><th>Item</th><th class="n">Qty</th><th>Unit</th><th class="n">Rate</th><th class="n">Amount</th><th class="n">Mila</th></tr>' +
+      '<table><tr><th>#</th><th>Item</th><th class="n">Qty</th><th>Unit</th><th class="n">Rate</th><th class="n">Amount</th><th class="n">Received</th></tr>' +
       c.items.map(function (it, i) { var a = (Number(it.qty) || 0) * (it.rate || 0); tot += a; return '<tr><td>' + (i + 1) + '</td><td>' + esc(it.name) + '</td><td class="n">' + it.qty + '</td><td>' + esc(it.unit) + '</td><td class="n">' + (it.rate || '') + '</td><td class="n">' + a.toFixed(2) + '</td><td class="n">' + (it.received === '' || it.received == null ? '' : it.received) + '</td></tr>'; }).join('') +
       '<tr><th colspan="5">Total (' + c.items.length + ' items)</th><th class="n">₹' + tot.toFixed(2) + '</th><th></th></tr></table>' + '<p>Status: <b>' + esc(c.status || '') + '</b>' + (c.receivedBy ? ' · Received by: ' + esc(c.receivedBy) : '') + '</p>' +
-      '<div class="sign"><span>Bhejne wale ka sign<br>(' + esc(c.createdBy) + ')</span><span>Lene wale ka sign</span></div></div>';
+      '<div class="sign"><span>Sender signature<br>(' + esc(c.createdBy) + ')</span><span>Receiver signature</span></div></div>';
   }).join('');
   $('challanBd').classList.add('open');
 }
@@ -421,12 +421,12 @@ function closeChallan() { $('challanBd').classList.remove('open'); }
 (function () {
   var P = PAGES[PAGE];
   document.title = P.title; $('ttl').textContent = P.title;
-  if (API_URL.indexOf('PASTE_') === 0) { $('view').innerHTML = '<div class="msg err">index.html me API_URL nahi daala hai</div>'; return; }
-  // ?challan=CH-O-0001 -> sirf wo challan dikhao (sheet ke Print link se)
+  if (API_URL.indexOf('PASTE_') === 0) { $('view').innerHTML = '<div class="msg err">API_URL is not set in index.html</div>'; return; }
+  // ?challan=CH-O-0001 -> show only that challan (Print link from the sheet)
   var chq = new URLSearchParams(location.search).get('challan');
   if (chq) {
     document.title = 'Challan ' + chq; $('ttl').textContent = 'Challan ' + chq; $('tabs').innerHTML = '';
-    $('view').innerHTML = '<div class="empty">Challan load ho raha hai...</div>';
+    $('view').innerHTML = '<div class="empty">Loading challan...</div>';
     api('getChallan', chq).then(function (c) { $('view').innerHTML = ''; showChallans([c]); })
       .catch(function (e) { $('view').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; });
     return;
