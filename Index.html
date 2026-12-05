@@ -42,12 +42,12 @@
   .rfil{ display:grid; gap:10px; grid-template-columns:1fr 1fr; }
   @media (min-width:800px){ .rfil{ grid-template-columns:1fr 1fr 1.4fr auto; } }
   .kpis{ display:grid; gap:8px; grid-template-columns:repeat(3,1fr); margin-bottom:12px; }
-  @media (min-width:800px){ .kpis{ grid-template-columns:repeat(6,1fr); } }
+  @media (min-width:800px){ .kpis{ grid-template-columns:repeat(7,1fr); } }
   .kpi{ background:#fff; border:1px solid var(--border); border-radius:12px; padding:10px; text-align:center; }
   .kpi span{ display:block; font-size:11px; text-transform:uppercase; color:var(--soft); font-weight:700; } .kpi b{ font-size:17px; color:var(--navy); }
   .rpt{ background:#fff; border:1px solid var(--border); border-radius:14px; padding:10px; }
   .rhd{ display:none; text-align:center; font-weight:700; font-size:15px; margin-bottom:6px; }
-  .tw{ overflow-x:auto; } .rt{ min-width:720px; } .rt th{ position:sticky; top:0; background:var(--navy); color:#fff; } .rt tfoot th{ background:#EFE9DE; color:var(--text); }
+  .tw{ overflow-x:auto; } .rt{ min-width:880px; } .rt th{ position:sticky; top:0; background:var(--navy); color:#fff; } .rt tfoot th{ background:#EFE9DE; color:var(--text); }
   .rt td small{ color:var(--soft); } .rt tr.neg td{ background:#F8D3C9; }
   .tag.src{ background:#FCE4D6; color:#A63C19; } .tag.src.bk{ background:#EDE0D0; color:#7A4A21; } .card.cbk{ border-left:4px solid #7A4A21; }
   .opts{ display:flex; gap:8px; flex-wrap:wrap; }
@@ -490,21 +490,21 @@ function n2(x) { return (Math.round(x * 100) / 100).toLocaleString('en-IN'); }
 function drawReport() {
   var q = ($('rSearch') ? $('rSearch').value : '').trim().toLowerCase();
   var rows = REP.rows.filter(function (r) { return !q || r.item.toLowerCase().indexOf(q) !== -1; });
-  var t = { open: 0, inn: 0, sales: 0, out: 0, close: 0, bal: 0 };
-  rows.forEach(function (r) { t.open += r.open; t.inn += r.inn; t.sales += r.sales; t.out += r.out; t.close += r.close; t.bal += r.bal; });
+  var t = { open: 0, inn: 0, recv: 0, sales: 0, out: 0, close: 0, bal: 0 };
+  rows.forEach(function (r) { t.open += r.open; t.inn += r.inn; t.recv += (r.recv || 0); t.sales += r.sales; t.out += r.out; t.close += r.close; t.bal += r.bal; });
   var title = 'Stock Report · ' + fmtD(REP.from) + (REP.to !== REP.from ? ' to ' + fmtD(REP.to) : '') + ' · ' + REP.cat;
   $('rOut').innerHTML =
-    '<div class="kpis">' + [['Opening', t.open], ['Stock IN', t.inn], ['Sales', t.sales], ['Outward', t.out], ['Closing', t.close], ['Balance ₹', t.bal]].map(function (k) {
+    '<div class="kpis">' + [['Opening', t.open], ['Stock IN', t.inn], ['Receive', t.recv], ['Sales', t.sales], ['Outward', t.out], ['Closing', t.close], ['Balance ₹', t.bal]].map(function (k) {
       return '<div class="kpi"><span>' + k[0] + '</span><b>' + (k[0] === 'Balance ₹' ? '₹' + Math.round(k[1]).toLocaleString('en-IN') : n2(k[1])) + '</b></div>'; }).join('') + '</div>' +
     '<div class="rpt"><div class="rhd">RAGHUVIR SWEETS & BAKERS — VISHRAMBAGH<br><small>' + esc(title) + ' · ' + rows.length + ' items</small></div>' +
-    '<div class="tw"><table class="rt"><thead><tr><th>Item Name</th><th>Category</th><th class="n">Opening Stock</th><th class="n">Total Stock IN<br><small>(Inward / Receive)</small></th><th class="n">Sales</th><th class="n">Outward</th><th class="n">Closing Stock</th><th class="n">Balance ₹</th></tr></thead><tbody>' +
+    '<div class="tw"><table class="rt"><thead><tr><th>Item Name</th><th>Category</th><th class="n">Opening Stock</th><th class="n">Total Stock IN<br><small>(Inward / Receive)</small></th><th class="n">Total Receive<br><small>(dispatched)</small></th><th class="n">Sales</th><th class="n">Outward</th><th class="n">Closing Stock</th><th class="n">Balance ₹</th><th>Unit</th></tr></thead><tbody>' +
     rows.map(function (r) {
-      return '<tr' + (r.close < 0 ? ' class="neg"' : '') + '><td>' + esc(r.item) + (r.unit ? ' <small>(' + esc(r.unit) + ')</small>' : '') + '</td><td>' + esc(r.cat) + '</td><td class="n">' + n2(r.open) + '</td><td class="n">' + n2(r.inn) + '</td><td class="n">' + n2(r.sales) +
-        '</td><td class="n">' + n2(r.out) + '</td><td class="n"><b>' + n2(r.close) + '</b></td><td class="n">' + Math.round(r.bal).toLocaleString('en-IN') + '</td></tr>';
+      return '<tr' + (r.close < 0 ? ' class="neg"' : '') + '><td>' + esc(r.item) + '</td><td>' + esc(r.cat) + '</td><td class="n">' + n2(r.open) + '</td><td class="n">' + n2(r.inn) + '</td><td class="n">' + n2(r.recv || 0) + '</td><td class="n">' + n2(r.sales) +
+        '</td><td class="n">' + n2(r.out) + '</td><td class="n"><b>' + n2(r.close) + '</b></td><td class="n">' + Math.round(r.bal).toLocaleString('en-IN') + '</td><td>' + esc(r.unit || '') + '</td></tr>';
     }).join('') +
-    '</tbody><tfoot><tr><th>TOTAL (' + rows.length + ')</th><th></th><th class="n">' + n2(t.open) + '</th><th class="n">' + n2(t.inn) + '</th><th class="n">' + n2(t.sales) + '</th><th class="n">' + n2(t.out) + '</th><th class="n">' + n2(t.close) + '</th><th class="n">₹' + Math.round(t.bal).toLocaleString('en-IN') + '</th></tr></tfoot></table></div>' +
+    '</tbody><tfoot><tr><th>TOTAL (' + rows.length + ')</th><th></th><th class="n">' + n2(t.open) + '</th><th class="n">' + n2(t.inn) + '</th><th class="n">' + n2(t.recv) + '</th><th class="n">' + n2(t.sales) + '</th><th class="n">' + n2(t.out) + '</th><th class="n">' + n2(t.close) + '</th><th class="n">₹' + Math.round(t.bal).toLocaleString('en-IN') + '</th><th></th></tr></tfoot></table></div>' +
     (rows.length ? '' : '<div class="empty">No stock movement for this selection.</div>') +
-    '<div class="note" style="margin-top:6px">Opening = closing stock of the day before ' + fmtD(REP.from) + '. Closing = Opening + Stock IN − Sales − Outward. Balance = Closing × Sale Rate.</div></div>';
+    '<div class="note" style="margin-top:6px">Opening = closing stock of the day before ' + fmtD(REP.from) + '. Total Stock IN = Inward + Receive. Total Receive = received from Mithai / Bakery dispatch (included in Stock IN). Closing = Opening + Stock IN − Sales − Outward. Balance = Closing × Sale Rate.</div></div>';
 }
 function printReport() { document.body.classList.add('printing-report'); window.print(); setTimeout(function () { document.body.classList.remove('printing-report'); }, 500); }
 
