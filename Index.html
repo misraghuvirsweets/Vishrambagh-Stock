@@ -296,7 +296,6 @@ function pickSugg(i) { var it = SUGG[i]; if (!it) return; $('search').value = ''
 function allowed(it) {
   if (TAB === 'wr' && WRMODE === 'OUTWARD') {
     if (!DEST) { beep(false); msg('First select: 🏪 Ram Mandir or 🏭 Factory', false); toast('Select Ram Mandir / Factory first'); return false; }
-    if (DEST === 'Factory' && it.kind === 'B') { beep(false); msg(esc(it.name) + ' is a bakery item — send it to the factory through the Bakery link', false); return false; }
   }
   var k = entryCfg().kinds;
   if (!k || k.indexOf(it.kind) !== -1) return true;
@@ -585,7 +584,7 @@ document.addEventListener('keydown', function (e) {
 /* ============ AUTO UPDATE (same link, always latest page) ============
    On every open, the page quietly downloads the latest index.html from GitHub (bypassing the browser cache).
    If its APP_VERSION is newer, the cached copy is refreshed and the page reloads once — no link change needed. */
-var APP_VERSION = '2026-12-05.3';
+var APP_VERSION = '2026-12-05.4';
 (function autoUpdate() {
   try {
     if (location.protocol.indexOf('http') !== 0 || !window.fetch) return;
