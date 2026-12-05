@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#A63C19">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>Raghuvir Sweets — Vishrambagh</title>
 <style>
   :root{ --bg:#F3EDE2; --text:#261E16; --soft:#706254; --border:#DFD2BF;
@@ -494,17 +497,17 @@ function drawReport() {
   rows.forEach(function (r) { t.open += r.open; t.inn += r.inn; t.recv += (r.recv || 0); t.sales += r.sales; t.out += r.out; t.close += r.close; t.bal += r.bal; });
   var title = 'Stock Report · ' + fmtD(REP.from) + (REP.to !== REP.from ? ' to ' + fmtD(REP.to) : '') + ' · ' + REP.cat;
   $('rOut').innerHTML =
-    '<div class="kpis">' + [['Opening', t.open], ['Stock IN', t.inn], ['Receive', t.recv], ['Sales', t.sales], ['Outward', t.out], ['Closing', t.close], ['Balance ₹', t.bal]].map(function (k) {
+    '<div class="kpis">' + [['Opening', t.open], ['Inward', t.inn], ['Receive', t.recv], ['Sales', t.sales], ['Outward', t.out], ['Closing', t.close], ['Balance ₹', t.bal]].map(function (k) {
       return '<div class="kpi"><span>' + k[0] + '</span><b>' + (k[0] === 'Balance ₹' ? '₹' + Math.round(k[1]).toLocaleString('en-IN') : n2(k[1])) + '</b></div>'; }).join('') + '</div>' +
     '<div class="rpt"><div class="rhd">RAGHUVIR SWEETS & BAKERS — VISHRAMBAGH<br><small>' + esc(title) + ' · ' + rows.length + ' items</small></div>' +
-    '<div class="tw"><table class="rt"><thead><tr><th>Item Name</th><th>Category</th><th class="n">Opening Stock</th><th class="n">Total Stock IN<br><small>(Inward / Receive)</small></th><th class="n">Total Receive<br><small>(dispatched)</small></th><th class="n">Sales</th><th class="n">Outward</th><th class="n">Closing Stock</th><th class="n">Balance ₹</th><th>Unit</th></tr></thead><tbody>' +
+    '<div class="tw"><table class="rt"><thead><tr><th>Item Name</th><th>Category</th><th class="n">Opening Stock</th><th class="n">Total Inward</th><th class="n">Total Receive<br><small>(dispatched)</small></th><th class="n">Sales</th><th class="n">Outward</th><th class="n">Closing Stock</th><th class="n">Balance ₹</th><th>Unit</th></tr></thead><tbody>' +
     rows.map(function (r) {
       return '<tr' + (r.close < 0 ? ' class="neg"' : '') + '><td>' + esc(r.item) + '</td><td>' + esc(r.cat) + '</td><td class="n">' + n2(r.open) + '</td><td class="n">' + n2(r.inn) + '</td><td class="n">' + n2(r.recv || 0) + '</td><td class="n">' + n2(r.sales) +
         '</td><td class="n">' + n2(r.out) + '</td><td class="n"><b>' + n2(r.close) + '</b></td><td class="n">' + Math.round(r.bal).toLocaleString('en-IN') + '</td><td>' + esc(r.unit || '') + '</td></tr>';
     }).join('') +
     '</tbody><tfoot><tr><th>TOTAL (' + rows.length + ')</th><th></th><th class="n">' + n2(t.open) + '</th><th class="n">' + n2(t.inn) + '</th><th class="n">' + n2(t.recv) + '</th><th class="n">' + n2(t.sales) + '</th><th class="n">' + n2(t.out) + '</th><th class="n">' + n2(t.close) + '</th><th class="n">₹' + Math.round(t.bal).toLocaleString('en-IN') + '</th><th></th></tr></tfoot></table></div>' +
     (rows.length ? '' : '<div class="empty">No stock movement for this selection.</div>') +
-    '<div class="note" style="margin-top:6px">Opening = closing stock of the day before ' + fmtD(REP.from) + '. Total Stock IN = Inward + Receive. Total Receive = received from Mithai / Bakery dispatch (included in Stock IN). Closing = Opening + Stock IN − Sales − Outward. Balance = Closing × Sale Rate.</div></div>';
+    '<div class="note" style="margin-top:6px">Opening = closing stock of the day before ' + fmtD(REP.from) + '. Total Inward = goods inwarded at the counter. Total Receive = received from Mithai / Bakery dispatch. Closing = Opening + Inward + Receive − Sales − Outward. Balance = Closing × Sale Rate.</div></div>';
 }
 function printReport() { document.body.classList.add('printing-report'); window.print(); setTimeout(function () { document.body.classList.remove('printing-report'); }, 500); }
 
@@ -578,6 +581,26 @@ document.addEventListener('keydown', function (e) {
   // scanners that do not send Enter: fire after a short pause if it was fast typing
   KB.timer = setTimeout(function () { if (kbIsScan() && KB.buf.length >= 6) kbFire(); else kbReset(); }, 120);
 }, true);
+
+/* ============ AUTO UPDATE (same link, always latest page) ============
+   On every open, the page quietly downloads the latest index.html from GitHub (bypassing the browser cache).
+   If its APP_VERSION is newer, the cached copy is refreshed and the page reloads once — no link change needed. */
+var APP_VERSION = '2026-12-05.3';
+(function autoUpdate() {
+  try {
+    if (location.protocol.indexOf('http') !== 0 || !window.fetch) return;
+    var url = location.origin + location.pathname;
+    fetch(url + '?nocache=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (txt) {
+      var m = txt.match(/var APP_VERSION = '([^']+)'/);
+      if (!m || m[1] === APP_VERSION) return;
+      var key = 'vb_updated_to_' + m[1];
+      if (sessionStorage.getItem(key)) return; // already tried once in this session
+      sessionStorage.setItem(key, '1');
+      // refresh the browser's cached copy of the same link, then reload it
+      Promise.all([fetch(location.href, { cache: 'reload' }), fetch(url, { cache: 'reload' })]).catch(function () {}).then(function () { location.reload(); });
+    }).catch(function () {});
+  } catch (e) {}
+})();
 
 /* ============ START ============ */
 (function () {
