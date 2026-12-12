@@ -43,7 +43,7 @@
   .seg button.on{ background:#fff; color:var(--acc); box-shadow:0 1px 4px rgba(0,0,0,.1); }
   .deststep{ border:2px solid var(--acc); }
   .rfil{ display:grid; gap:10px; grid-template-columns:1fr 1fr; }
-  @media (min-width:800px){ .rfil{ grid-template-columns:1fr 1fr 1.4fr auto; } }
+  @media (min-width:800px){ .rfil{ grid-template-columns:1fr 1fr 1.2fr 1.2fr auto; } }
   .kpis{ display:grid; gap:8px; grid-template-columns:repeat(3,1fr); margin-bottom:12px; }
   @media (min-width:800px){ .kpis{ grid-template-columns:repeat(7,1fr); } }
   .kpi{ background:#fff; border:1px solid var(--border); border-radius:12px; padding:10px; text-align:center; }
@@ -466,7 +466,7 @@ async function doRecv(ci) {
 }
 
 /* ============ STOCK REPORT (From / To / Category) ============ */
-var REP = { rows: [], cats: [], from: '', to: '', cat: 'All' };
+var REP = { rows: [], from: '', to: '', cat: 'All', sub: 'All' };
 function vReport() {
   var t = todayStr();
   REP.from = REP.from || t; REP.to = REP.to || t;
@@ -474,26 +474,22 @@ function vReport() {
     '<div class="box noprint" style="margin-bottom:14px"><div class="rfil">' +
       '<div><span class="lbl">From</span><input id="rFrom" type="date" value="' + REP.from + '" max="' + t + '"></div>' +
       '<div><span class="lbl">To</span><input id="rTo" type="date" value="' + REP.to + '" max="' + t + '"></div>' +
-      '<div><span class="lbl">Category</span><select id="rCat"><option>All</option>' + REP.cats.map(function (c) { return '<option' + (c === REP.cat ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></div>' +
+      '<div><span class="lbl">Category</span><select id="rCat" onchange="catChange(\'r\')">' + catOpts(REP.cat) + '</select></div>' +
+      '<div><span class="lbl">Sub Category</span><select id="rSub">' + subOpts(REP.cat, REP.sub) + '</select></div>' +
       '<div style="align-self:end"><button class="btn acc" onclick="runReport()">🔎 Show</button></div>' +
     '</div><div class="row" style="margin-top:10px"><input id="rSearch" placeholder="🔍 Filter item..." oninput="drawReport()"><button class="btn light sm" onclick="printReport()">🖨 Print</button></div>' +
     '<div id="msg" class="msg"></div></div>' +
     '<div id="rOut"><div class="empty">Select dates and press Show.</div></div>';
-  $('rCat').value = REP.cat;
+  getMeta().then(function () { var c = $('rCat'); if (!c) return; c.innerHTML = catOpts(REP.cat); $('rSub').innerHTML = subOpts(REP.cat, REP.sub); }).catch(function () {});
   runReport();
 }
 async function runReport() {
-  REP.from = $('rFrom').value || todayStr(); REP.to = $('rTo').value || REP.from; REP.cat = $('rCat').value || 'All';
+  REP.from = $('rFrom').value || todayStr(); REP.to = $('rTo').value || REP.from; REP.cat = $('rCat').value || 'All'; REP.sub = $('rSub').value || 'All';
   if (REP.to < REP.from) { var x = REP.to; REP.to = REP.from; REP.from = x; $('rFrom').value = REP.from; $('rTo').value = REP.to; }
   $('rOut').innerHTML = '<div class="empty">⏳ Calculating stock...</div>';
   try {
-    var r = await api('stockReport', REP.from, REP.to, REP.cat);
+    var r = await api('stockReport', REP.from, REP.to, REP.cat, REP.sub);
     REP.rows = r.rows; REP.res = r;
-    if (r.categories && r.categories.length && !REP.cats.length) {
-      REP.cats = r.categories;
-      $('rCat').innerHTML = '<option>All</option>' + REP.cats.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('');
-      $('rCat').value = REP.cat;
-    }
     if (r.from !== REP.from) { REP.from = r.from; $('rFrom').value = r.from; }
     msg(r.errors && r.errors.length ? '⚠ ' + r.errors.map(esc).join(' | ') : '', !(r.errors && r.errors.length));
     drawReport();
@@ -506,23 +502,28 @@ function drawReport() {
   var rows = REP.rows.filter(function (r) { return !q || r.item.toLowerCase().indexOf(q) !== -1; });
   var t = { open: 0, inn: 0, recv: 0, sales: 0, out: 0, close: 0, bal: 0 };
   rows.forEach(function (r) { t.open += r.open; t.inn += r.inn; t.recv += (r.recv || 0); t.sales += r.sales; t.out += r.out; t.close += r.close; t.bal += r.bal; });
-  var title = 'Stock Report · ' + fmtD(REP.from) + (REP.to !== REP.from ? ' to ' + fmtD(REP.to) : '') + ' · ' + REP.cat;
+  var title = 'Stock Report · ' + fmtD(REP.from) + (REP.to !== REP.from ? ' to ' + fmtD(REP.to) : '') + ' · ' + REP.cat + ' / ' + REP.sub;
   $('rOut').innerHTML =
     '<div class="kpis">' + [['Opening', t.open], ['Inward', t.inn], ['Receive', t.recv], ['Sales', t.sales], ['Outward', t.out], ['Closing', t.close], ['Balance ₹', t.bal]].map(function (k) {
       return '<div class="kpi"><span>' + k[0] + '</span><b>' + (k[0] === 'Balance ₹' ? '₹' + Math.round(k[1]).toLocaleString('en-IN') : n2(k[1])) + '</b></div>'; }).join('') + '</div>' +
     '<div class="rpt"><div class="rhd">RAGHUVIR SWEETS & BAKERS — VISHRAMBAGH<br><small>' + esc(title) + ' · ' + rows.length + ' items</small></div>' +
-    '<div class="tw"><table class="rt"><thead><tr><th>Item Name</th><th>Category</th><th class="n">Opening Stock</th><th class="n">Total Inward</th><th class="n">Total Receive<br><small>(dispatched)</small></th><th class="n">Sales</th><th class="n">Outward</th><th class="n">Closing Stock</th><th class="n">Balance ₹</th><th>Unit</th></tr></thead><tbody>' +
+    '<div class="tw"><table class="rt"><thead><tr><th>Item Name</th><th>Category</th><th>Sub Category</th><th class="n">Opening Stock</th><th class="n">Total Inward</th><th class="n">Total Receive<br><small>(dispatched)</small></th><th class="n">Sales</th><th class="n">Outward</th><th class="n">Closing Stock</th><th class="n">Balance ₹</th><th>Unit</th></tr></thead><tbody>' +
     rows.map(function (r) {
-      return '<tr' + (r.close < 0 ? ' class="neg"' : '') + '><td>' + esc(r.item) + '</td><td>' + esc(r.cat) + '</td><td class="n">' + n2(r.open) + '</td><td class="n">' + n2(r.inn) + '</td><td class="n">' + n2(r.recv || 0) + '</td><td class="n">' + n2(r.sales) +
+      return '<tr' + (r.close < 0 ? ' class="neg"' : '') + '><td>' + esc(r.item) + '</td><td>' + esc(r.cat) + '</td><td>' + esc(r.sub || '') + '</td><td class="n">' + n2(r.open) + '</td><td class="n">' + n2(r.inn) + '</td><td class="n">' + n2(r.recv || 0) + '</td><td class="n">' + n2(r.sales) +
         '</td><td class="n">' + n2(r.out) + '</td><td class="n"><b>' + n2(r.close) + '</b></td><td class="n">' + Math.round(r.bal).toLocaleString('en-IN') + '</td><td>' + esc(r.unit || '') + '</td></tr>';
     }).join('') +
-    '</tbody><tfoot><tr><th>TOTAL (' + rows.length + ')</th><th></th><th class="n">' + n2(t.open) + '</th><th class="n">' + n2(t.inn) + '</th><th class="n">' + n2(t.recv) + '</th><th class="n">' + n2(t.sales) + '</th><th class="n">' + n2(t.out) + '</th><th class="n">' + n2(t.close) + '</th><th class="n">₹' + Math.round(t.bal).toLocaleString('en-IN') + '</th><th></th></tr></tfoot></table></div>' +
+    '</tbody><tfoot><tr><th>TOTAL (' + rows.length + ')</th><th></th><th></th><th class="n">' + n2(t.open) + '</th><th class="n">' + n2(t.inn) + '</th><th class="n">' + n2(t.recv) + '</th><th class="n">' + n2(t.sales) + '</th><th class="n">' + n2(t.out) + '</th><th class="n">' + n2(t.close) + '</th><th class="n">₹' + Math.round(t.bal).toLocaleString('en-IN') + '</th><th></th></tr></tfoot></table></div>' +
     (rows.length ? '' : '<div class="empty">No stock movement for this selection.</div>') +
     '<div class="note" style="margin-top:6px">Opening = closing stock of the day before ' + fmtD(REP.from) + '. Total Inward = goods inwarded at the counter. Total Receive = received from Mithai / Bakery dispatch. Closing = Opening + Inward + Receive − Sales − Outward. Balance = Closing × Sale Rate.</div></div>';
 }
 /* ============ ADMIN: Reorder + Stock Summary ============ */
 var META = null, RO = { asOf: '', cover: 10, avg: 30, cat: 'All', sub: 'All', rows: [] }, SUM = { date: '', cat: 'All', sub: 'All', rows: [] };
-function getMeta() { return META ? Promise.resolve(META) : api('adminMeta').then(function (m) { META = m; return m; }); }
+try { META = JSON.parse(localStorage.getItem('vb_meta') || 'null'); } catch (e) {}
+var _metaP = null;
+function getMeta() {
+  if (!_metaP) _metaP = api('adminMeta').then(function (m) { META = m; try { localStorage.setItem('vb_meta', JSON.stringify(m)); } catch (e) {} return m; });
+  return META ? Promise.resolve(META) : _metaP;
+}
 function catOpts(sel) { return '<option>All</option>' + Object.keys((META && META.cats) || {}).map(function (c) { return '<option' + (c === sel ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join(''); }
 function subOpts(cat, sel) { var l = cat && cat !== 'All' && META ? (META.cats[cat] || []) : []; if (!l.length && META) { var u = {}; Object.keys(META.cats).forEach(function (c) { META.cats[c].forEach(function (x) { u[x] = 1; }); }); l = Object.keys(u).sort(); }
   return '<option>All</option>' + l.map(function (c) { return '<option' + (c === sel ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join(''); }
@@ -666,7 +667,7 @@ document.addEventListener('keydown', function (e) {
 /* ============ AUTO UPDATE (same link, always latest page) ============
    On every open, the page quietly downloads the latest index.html from GitHub (bypassing the browser cache).
    If its APP_VERSION is newer, the cached copy is refreshed and the page reloads once — no link change needed. */
-var APP_VERSION = '2026-12-12.1';
+var APP_VERSION = '2026-12-12.2';
 (function autoUpdate() {
   try {
     if (location.protocol.indexOf('http') !== 0 || !window.fetch) return;
