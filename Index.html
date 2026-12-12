@@ -94,6 +94,17 @@
   #challanBd .pop{ max-width:620px; max-height:92vh; overflow-y:auto; }
   .chn{ font-size:13px; } .chn .hd{ text-align:center; border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:8px; } .chn .hd b{ font-size:19px; display:block; }
   .sign{ display:flex; justify-content:space-between; margin-top:44px; font-size:12px; }
+  /* ---- Admin: vertical tabs ---- */
+  @media (min-width:800px){
+    body.admin .tabs{ position:fixed; left:0; top:44px; bottom:0; width:200px; flex-direction:column; background:var(--navy); padding:10px 0; overflow-y:auto; margin:0; max-width:none; }
+    body.admin .tab{ flex:0 0 auto; text-align:left; border-bottom:0; border-left:4px solid transparent; padding:14px 16px; }
+    body.admin .tab.on{ border-left-color:#fff; background:rgba(255,255,255,.12); }
+    body.admin .wrap{ margin-left:200px; max-width:none; padding:16px 20px 80px; }
+    body.admin .top .bar{ max-width:none; padding-bottom:10px; }
+  }
+  .afil{ display:grid; gap:10px; grid-template-columns:1fr 1fr; }
+  @media (min-width:800px){ .afil{ grid-template-columns:repeat(6,1fr); } }
+  .rt td.rq{ color:var(--terra); font-weight:700; }
   .toast{ position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#261E16; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; z-index:1300; display:none; max-width:92vw; text-align:center; }
   @page{ size:A5 portrait; margin:8mm; }
   @page rpt{ size:A4 landscape; margin:8mm; }
@@ -165,7 +176,8 @@ var PAGE = (new URLSearchParams(location.search).get('page') || 'counter').toLow
 var PAGES = {
   counter: { title: 'Vishrambagh Counter', color: '--terra', tabs: [['receive', '📥 Receive'], ['inward', '📦 Inward'], ['wr', '📤 Outward / Return']] },
   mithai:  { title: 'Mithai & Namkeen Factory', color: '--terra', tabs: [['retrecv', '↩ Receive from Vishrambagh']] },
-  report:  { title: 'Vishrambagh Stock Report', color: '--navy', tabs: [['report', '📊 Stock Report']] }
+  report:  { title: 'Vishrambagh Stock Report', color: '--navy', tabs: [['report', '📊 Stock Report']] },
+  admin:   { title: 'Vishrambagh Admin Dashboard', color: '--navy', tabs: [['report', '📊 Stock Report'], ['reorder', '🧾 Reorder'], ['summary', '📅 Stock Summary']] }
 };
 if (!PAGES[PAGE]) PAGE = 'counter';
 
@@ -209,7 +221,7 @@ function renderTabs() {
 }
 function openTab(t) {
   stopCam(); TAB = t; CART = []; newSid(); renderTabs();
-  ({ receive: vReceive, retrecv: vReceive, inward: vEntry, dispatch: vEntry, wr: vEntry, report: vReport })[t]();
+  ({ receive: vReceive, retrecv: vReceive, inward: vEntry, dispatch: vEntry, wr: vEntry, report: vReport, reorder: vReorder, summary: vSummary })[t]();
   window.scrollTo(0, 0);
 }
 
@@ -508,6 +520,76 @@ function drawReport() {
     (rows.length ? '' : '<div class="empty">No stock movement for this selection.</div>') +
     '<div class="note" style="margin-top:6px">Opening = closing stock of the day before ' + fmtD(REP.from) + '. Total Inward = goods inwarded at the counter. Total Receive = received from Mithai / Bakery dispatch. Closing = Opening + Inward + Receive − Sales − Outward. Balance = Closing × Sale Rate.</div></div>';
 }
+/* ============ ADMIN: Reorder + Stock Summary ============ */
+var META = null, RO = { asOf: '', cover: 10, avg: 30, cat: 'All', sub: 'All', rows: [] }, SUM = { date: '', cat: 'All', sub: 'All', rows: [] };
+function getMeta() { return META ? Promise.resolve(META) : api('adminMeta').then(function (m) { META = m; return m; }); }
+function catOpts(sel) { return '<option>All</option>' + Object.keys((META && META.cats) || {}).map(function (c) { return '<option' + (c === sel ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join(''); }
+function subOpts(cat, sel) { var l = cat && cat !== 'All' && META ? (META.cats[cat] || []) : []; if (!l.length && META) { var u = {}; Object.keys(META.cats).forEach(function (c) { META.cats[c].forEach(function (x) { u[x] = 1; }); }); l = Object.keys(u).sort(); }
+  return '<option>All</option>' + l.map(function (c) { return '<option' + (c === sel ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join(''); }
+function catChange(pre) { $(pre + 'Sub').innerHTML = subOpts($(pre + 'Cat').value, 'All'); }
+function filterBox(pre, extra, btn) {
+  return '<div class="box noprint" style="margin-bottom:14px"><div class="afil">' + extra +
+    '<div><span class="lbl">Category</span><select id="' + pre + 'Cat" onchange="catChange(\'' + pre + '\')"></select></div>' +
+    '<div><span class="lbl">Sub Category</span><select id="' + pre + 'Sub"></select></div>' +
+    '<div style="align-self:end">' + btn + '</div></div>' +
+    '<div class="row" style="margin-top:10px"><input id="' + pre + 'Search" placeholder="🔍 Filter item..." oninput="' + (pre === 'ro' ? 'drawReorder()' : 'drawSummary()') + '"><button class="btn light sm" onclick="printReport()">🖨 Print</button></div><div id="msg" class="msg"></div></div>';
+}
+async function vReorder() {
+  var t = todayStr(); RO.asOf = RO.asOf || t;
+  $('view').innerHTML = filterBox('ro',
+    '<div><span class="lbl">Stock as of</span><input id="roDate" type="date" value="' + RO.asOf + '" max="' + t + '"></div>' +
+    '<div><span class="lbl">Reorder for (days)</span><input id="roCover" type="number" min="1" value="' + RO.cover + '"></div>' +
+    '<div><span class="lbl">Avg sales of last (days)</span><input id="roAvg" type="number" min="1" value="' + RO.avg + '"></div>',
+    '<button class="btn acc" onclick="runReorder()">🧮 Calculate</button>') + '<div id="rOut"><div class="empty">Enter days and press Calculate.</div></div>';
+  try { await getMeta(); } catch (e) { msg(e.message, false); }
+  $('roCat').innerHTML = catOpts(RO.cat); $('roSub').innerHTML = subOpts(RO.cat, RO.sub);
+  if (RO.rows.length) drawReorder();
+}
+async function runReorder() {
+  RO.asOf = $('roDate').value || todayStr(); RO.cover = Number($('roCover').value) || 10; RO.avg = Number($('roAvg').value) || 30; RO.cat = $('roCat').value; RO.sub = $('roSub').value;
+  $('rOut').innerHTML = '<div class="empty">⏳ Calculating reorder...</div>';
+  try { var r = await api('reorder', RO.asOf, RO.cover, RO.avg, RO.cat, RO.sub); RO.rows = r.rows; RO.res = r;
+    msg(r.errors && r.errors.length ? '⚠ ' + r.errors.map(esc).join(' | ') : '', true); drawReorder();
+  } catch (e) { $('rOut').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; }
+}
+function drawReorder() {
+  var q = ($('roSearch') ? $('roSearch').value : '').trim().toLowerCase(), r = RO.res || {};
+  var rows = RO.rows.filter(function (x) { return !q || x.item.toLowerCase().indexOf(q) !== -1; }), need = rows.filter(function (x) { return x.re > 0; }).length;
+  $('rOut').innerHTML = '<div class="kpis"><div class="kpi"><span>Items</span><b>' + rows.length + '</b></div><div class="kpi"><span>To order</span><b style="color:var(--terra)">' + need + '</b></div><div class="kpi"><span>Stock as of</span><b>' + fmtD(r.asOf || RO.asOf) + '</b></div><div class="kpi"><span>Avg period</span><b>' + (r.avgDays || RO.avg) + ' d</b></div><div class="kpi"><span>Reorder for</span><b>' + (r.coverDays || RO.cover) + ' d</b></div></div>' +
+    '<div class="rpt"><div class="rhd">RAGHUVIR SWEETS & BAKERS — VISHRAMBAGH<br><small>Reorder · stock as of ' + fmtD(r.asOf || RO.asOf) + ' · avg sales ' + fmtD(r.from || '') + ' to ' + fmtD(r.asOf || '') + ' (' + (r.avgDays || RO.avg) + ' days) · for ' + (r.coverDays || RO.cover) + ' days · ' + esc(RO.cat) + ' / ' + esc(RO.sub) + '</small></div>' +
+    '<div class="tw"><table class="rt"><thead><tr><th>Item Name</th><th>Category</th><th>Sub Category</th><th class="n">Closing Stock</th><th class="n">Average Daily Sales<br><small>(last ' + (r.avgDays || RO.avg) + ' days)</small></th><th class="n">Reorder Qty<br><small>(for ' + (r.coverDays || RO.cover) + ' days)</small></th><th>Unit</th></tr></thead><tbody>' +
+    rows.map(function (x) { return '<tr' + (x.close < 0 ? ' class="neg"' : '') + '><td>' + esc(x.item) + '</td><td>' + esc(x.cat) + '</td><td>' + esc(x.sub) + '</td><td class="n">' + n2(x.close) + '</td><td class="n">' + n2(x.avg) + '</td><td class="n rq">' + n2(x.re) + '</td><td>' + esc(x.unit || '') + '</td></tr>'; }).join('') +
+    '</tbody></table></div>' + (rows.length ? '' : '<div class="empty">No items with sales in this period.</div>') +
+    '<div class="note" style="margin-top:6px">Average Daily Sales = sales of the last ' + (r.avgDays || RO.avg) + ' days ÷ ' + (r.avgDays || RO.avg) + '. Reorder Qty = Average Daily Sales × ' + (r.coverDays || RO.cover) + ' days − Closing Stock (never below 0).</div></div>';
+}
+async function vSummary() {
+  var t = todayStr(); SUM.date = SUM.date || t;
+  $('view').innerHTML = filterBox('su', '<div><span class="lbl">Date</span><input id="suDate" type="date" value="' + SUM.date + '" max="' + t + '"></div>', '<button class="btn acc" onclick="runSummary()">🔎 Show</button>') +
+    '<div id="rOut"><div class="empty">Select a date and press Show.</div></div>';
+  try { await getMeta(); } catch (e) { msg(e.message, false); }
+  $('suCat').innerHTML = catOpts(SUM.cat); $('suSub').innerHTML = subOpts(SUM.cat, SUM.sub);
+  runSummary();
+}
+async function runSummary() {
+  SUM.date = $('suDate').value || todayStr(); SUM.cat = $('suCat').value; SUM.sub = $('suSub').value;
+  $('rOut').innerHTML = '<div class="empty">⏳ Loading...</div>';
+  try { var r = await api('stockSummary', SUM.date, SUM.cat, SUM.sub); SUM.rows = r.rows; SUM.date = r.date;
+    msg(r.errors && r.errors.length ? '⚠ ' + r.errors.map(esc).join(' | ') : '', true); drawSummary();
+  } catch (e) { $('rOut').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; }
+}
+function drawSummary() {
+  var q = ($('suSearch') ? $('suSearch').value : '').trim().toLowerCase();
+  var rows = SUM.rows.filter(function (x) { return !q || x.item.toLowerCase().indexOf(q) !== -1; });
+  var t = { open: 0, inn: 0, recv: 0, sales: 0, out: 0, close: 0 };
+  rows.forEach(function (x) { for (var k in t) t[k] += x[k]; });
+  $('rOut').innerHTML = '<div class="kpis">' + [['Opening', t.open], ['Total Inward', t.inn], ['(Receive)', t.recv], ['Sales', t.sales], ['Outward', t.out], ['Closing', t.close]].map(function (k) { return '<div class="kpi"><span>' + k[0] + '</span><b>' + n2(k[1]) + '</b></div>'; }).join('') + '</div>' +
+    '<div class="rpt"><div class="rhd">RAGHUVIR SWEETS & BAKERS — VISHRAMBAGH<br><small>Stock Summary · ' + fmtD(SUM.date) + ' · ' + esc(SUM.cat) + ' / ' + esc(SUM.sub) + ' · ' + rows.length + ' items</small></div>' +
+    '<div class="tw"><table class="rt"><thead><tr><th>Item Name</th><th>Category</th><th>Sub Category</th><th class="n">Opening Stock</th><th class="n">Total Inward<br><small>(Receive)</small></th><th class="n">Total Sales</th><th class="n">Total Outward</th><th class="n">Closing Stock</th><th>Unit</th></tr></thead><tbody>' +
+    rows.map(function (x) { return '<tr' + (x.close < 0 ? ' class="neg"' : '') + '><td>' + esc(x.item) + '</td><td>' + esc(x.cat) + '</td><td>' + esc(x.sub) + '</td><td class="n">' + n2(x.open) + '</td><td class="n">' + n2(x.inn) + (x.recv ? ' <small>(' + n2(x.recv) + ')</small>' : '') + '</td><td class="n">' + n2(x.sales) + '</td><td class="n">' + n2(x.out) + '</td><td class="n"><b>' + n2(x.close) + '</b></td><td>' + esc(x.unit || '') + '</td></tr>'; }).join('') +
+    '</tbody><tfoot><tr><th>TOTAL (' + rows.length + ')</th><th></th><th></th><th class="n">' + n2(t.open) + '</th><th class="n">' + n2(t.inn) + ' <small>(' + n2(t.recv) + ')</small></th><th class="n">' + n2(t.sales) + '</th><th class="n">' + n2(t.out) + '</th><th class="n">' + n2(t.close) + '</th><th></th></tr></tfoot></table></div>' +
+    (rows.length ? '' : '<div class="empty">No stock for this selection.</div>') +
+    '<div class="note" style="margin-top:6px">Opening = closing stock of the previous day. Total Inward = counter inward + receive from Mithai / Bakery / Ram Mandir; the number in (brackets) is the receive part. Closing = Opening + Total Inward − Sales − Outward.</div></div>';
+}
 function printReport() { document.body.classList.add('printing-report'); window.print(); setTimeout(function () { document.body.classList.remove('printing-report'); }, 500); }
 
 /* ============ CHALLAN PRINT ============ */
@@ -584,7 +666,7 @@ document.addEventListener('keydown', function (e) {
 /* ============ AUTO UPDATE (same link, always latest page) ============
    On every open, the page quietly downloads the latest index.html from GitHub (bypassing the browser cache).
    If its APP_VERSION is newer, the cached copy is refreshed and the page reloads once — no link change needed. */
-var APP_VERSION = '2026-12-11.1';
+var APP_VERSION = '2026-12-12.1';
 (function autoUpdate() {
   try {
     if (location.protocol.indexOf('http') !== 0 || !window.fetch) return;
@@ -615,7 +697,8 @@ var APP_VERSION = '2026-12-11.1';
       .catch(function (e) { $('view').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; });
     return;
   }
-  if (PAGE === 'report') { document.documentElement.style.setProperty('--acc', 'var(--navy)'); document.querySelector('.top').style.background = 'var(--navy)'; }
+  if (PAGE === 'admin') document.body.classList.add('admin');
+  if (PAGE === 'report' || PAGE === 'admin') { document.documentElement.style.setProperty('--acc', 'var(--navy)'); document.querySelector('.top').style.background = 'var(--navy)'; }
   else loadItems();
   openTab(P.tabs[0][0]);
 })();
