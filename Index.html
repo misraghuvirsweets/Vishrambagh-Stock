@@ -538,7 +538,7 @@ function filterBox(pre, extra, btn) {
     '<div><span class="lbl">Category</span><select id="' + pre + 'Cat" onchange="catChange(\'' + pre + '\')"></select></div>' +
     '<div><span class="lbl">Sub Category</span><select id="' + pre + 'Sub"></select></div>' +
     '<div style="align-self:end">' + btn + '</div></div>' +
-    '<div class="row" style="margin-top:10px"><input id="' + pre + 'Search" placeholder="🔍 Filter item..." oninput="' + (pre === 'ro' ? 'drawReorder()' : 'drawSummary()') + '"><button class="btn light sm" onclick="printReport()">🖨 Print</button></div><div id="msg" class="msg"></div></div>';
+    '<div class="row" style="margin-top:10px"><input id="' + pre + 'Search" placeholder="🔍 Filter item..." oninput="' + (pre === 'ro' ? 'drawReorder()' : 'drawSummary()') + '">' + (pre === 'ro' ? '<button class="btn sm" style="background:#1D6F42;color:#fff" onclick="roExcel()">📗 Export to Excel</button><button class="btn sm" style="background:var(--terra);color:#fff" onclick="roPdf()">📕 Export to PDF</button>' : '') + '<button class="btn light sm" onclick="printReport()">🖨 Print</button></div><div id="msg" class="msg"></div></div>';
 }
 async function vReorder() {
   var t = todayStr(); RO.asOf = RO.asOf || t;
@@ -568,7 +568,7 @@ function roRows() {
 function drawReorder() {
   var r = RO.res || {}, rows = roRows(), need = rows.filter(function (x) { return rq(x) > 0; }).length, nSel = Object.keys(RO_SEL).length;
   $('rOut').innerHTML = '<div class="kpis"><div class="kpi"><span>Items</span><b>' + rows.length + '</b></div><div class="kpi"><span>To order</span><b style="color:var(--terra)">' + need + '</b></div><div class="kpi"><span>Stock as of</span><b>' + fmtD(r.asOf || RO.asOf) + '</b></div><div class="kpi"><span>Avg period</span><b>' + (r.avgDays || RO.avg) + ' d</b></div><div class="kpi"><span>Reorder for</span><b>' + (r.coverDays || RO.cover) + ' d</b></div></div>' +
-    '<div class="row noprint" style="margin:0 0 10px;gap:8px;flex-wrap:wrap"><button class="btn sm" style="background:#1D6F42;color:#fff" onclick="roExcel()">📗 Export to Excel</button><button class="btn sm" style="background:var(--terra);color:#fff" onclick="roPdf()">📕 Export to PDF</button>' +
+    '<div class="row noprint" style="margin:0 0 10px;gap:8px;flex-wrap:wrap">' +
     '<span id="roSelInfo" class="note" style="align-self:center">' + (nSel ? '✔ ' + nSel + ' ticked — only these will be exported' : 'Tick items to export only those (none ticked = export all shown)') + '</span></div>' +
     '<div class="rpt"><div class="rhd">RAGHUVIR SWEETS & BAKERS — VISHRAMBAGH<br><small>Reorder · stock as of ' + fmtD(r.asOf || RO.asOf) + ' · avg sales ' + fmtD(r.from || '') + ' to ' + fmtD(r.asOf || '') + ' (' + (r.avgDays || RO.avg) + ' days) · for ' + (r.coverDays || RO.cover) + ' days · ' + esc(RO.cat) + ' / ' + esc(RO.sub) + '</small></div>' +
     '<div class="tw"><table class="rt ro"><thead><tr><th class="noprint" style="width:28px"><input type="checkbox" onclick="roAll(this.checked)"' + (rows.length && rows.every(function (x) { return RO_SEL[x.item]; }) ? ' checked' : '') + '></th><th class="iname">Item Name</th><th>Category</th><th>Sub Category</th><th class="n">Average Daily Sales<br><small>(last ' + (r.avgDays || RO.avg) + ' days)</small></th><th class="n">Reorder Qty<br><small>(for ' + (r.coverDays || RO.cover) + ' days)</small></th><th>Unit</th></tr></thead><tbody>' +
@@ -587,6 +587,7 @@ function roHead() { var r = RO.res || {}; return ['Item Name', 'Category', 'Sub 
 function roFile() { return 'Vishrambagh_Reorder_' + (RO.res ? RO.res.asOf : todayStr()); }
 function loadXlsx() { return window.XLSX ? Promise.resolve() : new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = ok; s.onerror = function () { bad(new Error('Could not load the Excel library')); }; document.head.appendChild(s); }); }
 async function roExcel() {
+  if (!RO.rows.length) { msg('Press 🧮 Calculate first, then export', false); return; }
   try { await loadXlsx(); } catch (e) { msg(e.message, false); return; }
   var r = RO.res || {}, rows = roExportRows();
   var aoa = [['RAGHUVIR SWEETS & BAKERS — VISHRAMBAGH — REORDER'], ['Stock as of ' + fmtD(r.asOf || '') + ' · avg of last ' + (r.avgDays || RO.avg) + ' days · for ' + (r.coverDays || RO.cover) + ' days · ' + RO.cat + ' / ' + RO.sub], [], roHead()]
@@ -596,6 +597,7 @@ async function roExcel() {
   msg('📗 Excel downloaded (' + rows.length + ' items)', true);
 }
 function roPdf() {
+  if (!RO.rows.length) { msg('Press 🧮 Calculate first, then export', false); return; }
   var r = RO.res || {}, rows = roExportRows(), h = roHead();
   var w = window.open('', '_blank'); if (!w) { msg('Allow pop-ups to export PDF', false); return; }
   w.document.write('<html><head><title>' + roFile() + '</title><style>@page{size:A4;margin:10mm}body{font-family:Arial;font-size:11px;color:#222}h2{margin:0;color:#A63C19}p{margin:2px 0 8px;color:#666}' +
@@ -774,7 +776,7 @@ document.addEventListener('keydown', function (e) {
 /* ============ AUTO UPDATE (same link, always latest page) ============
    On every open, the page quietly downloads the latest index.html from GitHub (bypassing the browser cache).
    If its APP_VERSION is newer, the cached copy is refreshed and the page reloads once — no link change needed. */
-var APP_VERSION = '2026-12-14.1';
+var APP_VERSION = '2026-12-14.2';
 (function autoUpdate() {
   try {
     if (location.protocol.indexOf('http') !== 0 || !window.fetch) return;
